@@ -996,7 +996,7 @@ mod status_tests {
         assert!(stdout.contains("不是同一时刻的原子快照"));
         assert!(stdout.contains("VU：左 4660  ·  右 255  ·  综合 160"));
         assert!(stdout.contains("96 kHz（原始码 10）"));
-        assert!(stdout.contains("可能削波：否"));
+        assert!(stdout.contains("可能存在削波：否"));
         assert!(stdout.contains("主音量：12/16"));
         assert!(stdout.contains("自动休眠：关闭"));
         assert!(!stdout.contains("Some("));
@@ -1531,7 +1531,7 @@ mod watch_tests {
             assert!(line.contains("右="));
             assert!(line.contains("综合="));
             assert!(line.contains("未知采样率（原始码 7）"));
-            assert!(line.contains("可能削波=否"));
+            assert!(line.contains("可能存在削波=否"));
         }
     }
 
@@ -1991,8 +1991,45 @@ mod human_ui_tests {
     }
 
     #[test]
+    fn dbfs_fixed_format_keeps_two_integer_digits_and_one_decimal() {
+        assert_eq!(human::format_dbfs_fixed(Some(-22.1)), "-22.1");
+        assert_eq!(human::format_dbfs_fixed(Some(-0.3)), " -0.3");
+        assert_eq!(human::format_dbfs_fixed(Some(0.0)), "  0.0");
+        assert_eq!(human::format_dbfs_fixed(Some(-96.3)), "-96.3");
+        assert_eq!(human::format_dbfs_fixed(Some(-120.0)), "   -∞");
+        assert_eq!(human::format_dbfs_fixed(None), "   -∞");
+        for value in [-22.1, -0.3, 0.0, -96.3] {
+            assert_eq!(
+                human::format_dbfs_fixed(Some(value)).chars().count(),
+                5,
+                "dBFS 字段宽度必须固定为 5"
+            );
+        }
+    }
+
+    fn sample_raw_bank_stats() -> crate::meter::RawBankStats {
+        crate::meter::RawBankStats {
+            left: crate::meter::RawChannelStats {
+                low_1pct: Some(4100),
+                high_1pct: Some(4500),
+                session_peak: Some(65000),
+            },
+            right: crate::meter::RawChannelStats {
+                low_1pct: None,
+                high_1pct: None,
+                session_peak: Some(255),
+            },
+            average: crate::meter::RawChannelStats {
+                low_1pct: Some(150),
+                high_1pct: Some(200),
+                session_peak: Some(160),
+            },
+        }
+    }
+
+    #[test]
     #[allow(clippy::too_many_lines)]
-    fn watch_screen_renderer_contains_dual_meters_colors_and_possible_clipping() {
+    fn watch_screen_renderer_is_simplified_fixed_width_and_full_width_bars() {
         let telemetry = codec::decode_telemetry(&telemetry_frame(0x1234, 0x00FF, 0x00A0, 10, 0))
             .expect("测试遥测帧必须可解码");
         let sample = WatchSample::new(3, 1_500, telemetry.clone());
@@ -2000,54 +2037,58 @@ mod human_ui_tests {
             codec::decode_status_snapshot(&snapshot_frame(), "").expect("测试快照帧必须可解码");
         let mut meters = crate::meter::MeterBank::new();
         meters.apply_sample(&telemetry);
+        let raw_stats = sample_raw_bank_stats();
         let screen = human::render_watch_screen(&human::WatchScreen {
-            firmware_version: Some("1.2.5"),
             snapshot: Some(&snapshot),
             sample: &sample,
             meters: &meters,
+            raw_stats: &raw_stats,
             clipping_count: 2,
-            actual_sample_hz: Some(49.8),
-            actual_frame_hz: Some(50.0),
-            interval_ms: 20,
+            actual_frame_hz: Some(20.0),
+            interval_ms: 50,
             width: 100,
             style: human::Style::plain(),
         });
         let left_db = crate::meter::raw_to_dbfs(0x1234).expect("非零原始值应有 dBFS");
+        let left_field = human::format_dbfs_fixed(Some(left_db));
         for needle in [
-            "MOONDROP MM3A  ·  v2-full  ·  固件 1.2.5",
-            "采样率：96 kHz（原始码 10）",
-            "序号 3",
-            "已运行 1.5 秒",
-            "采样 49.8 Hz",
-            "刷新 50.0 Hz",
-            "刷新目标 20 Hz",
-            "轮询间隔 20 ms",
-            "主音量  ████████████░░░░  12/16  ·  静音：否",
-            "前置增益  ███████████████░  -1.00 dB",
-            "左声道  原始",
-            "右声道  原始",
-            "综合",
-            "4660 / 65535",
+            "MOONDROP MM3A  ·  采样率：96 kHz  ·  轮询间隔 50 ms  ·  刷新 20.0 Hz",
+            "可能存在削波：否",
+            "可能存在削波次数：",
+            "按 Ctrl-C 退出，按 C 重置峰值记录",
+            "主音量  ████████████░░░░  12/16  ·  静音：否  ·  前置增益",
+            "-1.00 dB",
+            "左声道  原始   4660 / 65535  ·  1s低1%  4100  ·  1s高1%  4500  ·  会话峰 65000",
+            "右声道  原始    255 / 65535  ·  1s低1%     —  ·  1s高1%     —  ·  会话峰   255",
+            "        电平  -23.0 dBFS  平滑 -23.0  峰值保持 -23.0  会话峰 -23.0",
             "电平",
             "平均",
             "平滑",
             "峰值保持",
             "会话峰",
-            "可能削波：否",
-            "本次可能削波次数：2（按采样统计）",
-            "按 Ctrl-C 退出",
-            "█",
-            "░",
         ] {
             assert!(
                 screen.contains(needle),
                 "全屏画面缺少 `{needle}`：\n{screen}"
             );
         }
-        assert!(screen.contains(&format!("{left_db:.1} dBFS")));
+        assert!(screen.contains(&format!("{left_field} dBFS")));
         assert!(!screen.contains('\x1b'));
-        assert!(!screen.contains("V2Full"));
-        assert!(!screen.contains("Some("));
+        for removed in [
+            "v2-full",
+            "固件 1.2.5",
+            "序号",
+            "已运行",
+            "原始码",
+            "刷新目标",
+            "采样 49.8",
+            "Some(",
+        ] {
+            assert!(
+                !screen.contains(removed),
+                "精简后不应出现 `{removed}`：\n{screen}"
+            );
+        }
         // 数值行与条形图分行；声音条占满传入的终端宽度（此处 100），共 6 条。
         let bar_lines: Vec<&str> = screen
             .lines()
@@ -2067,47 +2108,73 @@ mod human_ui_tests {
             .find(|line| line.contains("电平") && line.contains("平滑"))
             .expect("左声道电平数值行");
         assert!(!left_level_line.contains(['█', '░', '◆']));
+        // 电平行可见宽度固定：用不同数值再次渲染，行宽与字段布局不抖动。
+        let mut low_telemetry = telemetry.clone();
+        low_telemetry.left = 100;
+        let low_sample = WatchSample::new(4, 2_000, low_telemetry.clone());
+        let mut low_meters = crate::meter::MeterBank::new();
+        low_meters.apply_sample(&low_telemetry);
+        let low_screen = human::render_watch_screen(&human::WatchScreen {
+            snapshot: Some(&snapshot),
+            sample: &low_sample,
+            meters: &low_meters,
+            raw_stats: &raw_stats,
+            clipping_count: 2,
+            actual_frame_hz: Some(20.0),
+            interval_ms: 50,
+            width: 100,
+            style: human::Style::plain(),
+        });
+        let visible_width = |line: &str| line.chars().count();
+        let low_level_line = low_screen
+            .lines()
+            .find(|line| line.contains("电平") && line.contains("平滑"))
+            .expect("低电平行");
+        assert_eq!(
+            visible_width(left_level_line),
+            visible_width(low_level_line),
+            "电平行不应随数值位数变化：\n{left_level_line}\n{low_level_line}"
+        );
 
         let colored = human::render_watch_screen(&human::WatchScreen {
-            firmware_version: None,
             snapshot: Some(&snapshot),
             sample: &sample,
             meters: &meters,
+            raw_stats: &raw_stats,
             clipping_count: 0,
-            actual_sample_hz: Some(49.8),
-            actual_frame_hz: Some(50.0),
-            interval_ms: 20,
+            actual_frame_hz: Some(20.0),
+            interval_ms: 50,
             width: 100,
             style: human::Style::new(true),
         });
         assert!(colored.contains("\x1b["));
         assert!(colored.contains("\x1b[0m"));
-        assert!(colored.contains("未知固件") || !colored.contains("固件 1.2.5"));
 
         let clipped_telemetry =
             codec::decode_telemetry(&telemetry_frame(0x0100, 0xFE10, 0x0200, 0, 0))
-                .expect("可能削波遥测帧必须可解码");
+                .expect("可能存在削波遥测帧必须可解码");
         assert!(clipped_telemetry.clipping);
         let clipped_sample = WatchSample::new(1, 50, clipped_telemetry.clone());
         let mut clipped_meters = crate::meter::MeterBank::new();
         clipped_meters.apply_sample(&clipped_telemetry);
+        let empty_raw = crate::meter::RawBankStats::default();
         let screen_clipped = human::render_watch_screen(&human::WatchScreen {
-            firmware_version: None,
             snapshot: None,
             sample: &clipped_sample,
             meters: &clipped_meters,
+            raw_stats: &empty_raw,
             clipping_count: 5,
-            actual_sample_hz: Some(49.8),
-            actual_frame_hz: Some(50.0),
-            interval_ms: 20,
+            actual_frame_hz: Some(20.0),
+            interval_ms: 50,
             width: 80,
             style: human::Style::new(true),
         });
-        assert!(screen_clipped.contains("\x1b[1;31m可能削波：右\x1b[0m"));
-        assert!(screen_clipped.contains("本次可能削波次数：5"));
+        assert!(screen_clipped.contains("\x1b[1;31m可能存在削波：右\x1b[0m"));
+        assert!(screen_clipped.contains("可能存在削波次数：  5"));
         assert!(screen_clipped.contains("主音量  ░░░░░░░░░░░░░░░░  —"));
-        assert!(screen_clipped.contains("前置增益  ░░░░░░░░░░░░░░░░  —"));
+        assert!(screen_clipped.contains("前置增益  —"));
         assert!(screen_clipped.contains("静音：—"));
+        assert!(screen_clipped.contains("1s低1%     —"));
 
         let mut muted_raw = snapshot_frame();
         muted_raw[4 + 5] = 1; // payload p[5] = muted
@@ -2115,14 +2182,13 @@ mod human_ui_tests {
             codec::decode_status_snapshot(&muted_raw, "").expect("静音测试快照必须可解码");
         assert!(muted_snapshot.muted);
         let muted_screen = human::render_watch_screen(&human::WatchScreen {
-            firmware_version: Some("1.2.5"),
             snapshot: Some(&muted_snapshot),
             sample: &sample,
             meters: &meters,
+            raw_stats: &raw_stats,
             clipping_count: 0,
-            actual_sample_hz: Some(49.8),
-            actual_frame_hz: Some(50.0),
-            interval_ms: 20,
+            actual_frame_hz: Some(20.0),
+            interval_ms: 50,
             width: 100,
             style: human::Style::new(true),
         });
@@ -2195,7 +2261,7 @@ mod human_ui_tests {
         assert!(line.contains("1.23s"));
         assert!(line.contains("VU 左=4660 右=255 综合=160"));
         assert!(line.contains("96.0 kHz"));
-        assert!(line.contains("可能削波=否"));
+        assert!(line.contains("可能存在削波=否"));
         assert!(line.contains("BT=1"));
     }
 

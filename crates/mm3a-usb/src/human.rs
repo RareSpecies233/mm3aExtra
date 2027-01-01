@@ -7,7 +7,7 @@ use std::fmt::Write as _;
 use mm3a_protocol::constants::VU_CLIPPING_PEAK_THRESHOLD;
 use mm3a_protocol::{DeviceSnapshot, EqPreset, FirmwareTrack, InputSource, LedMode};
 
-use crate::meter::{self, MeterBank, MeterZone};
+use crate::meter::{self, MeterBank, MeterZone, RawBankStats};
 use crate::telemetry::{TelemetryOutput, WatchSample};
 use crate::transport::DeviceInfo;
 
@@ -257,7 +257,7 @@ fn telemetry_rate(telemetry: &TelemetryOutput) -> String {
     format_sample_rate(telemetry.sample_rate_hz, Some(telemetry.sample_rate_raw))
 }
 
-/// “可能削波”是否命中：设备标志位或任一采样峰值达到近满刻度阈值 `0xFE00`。
+/// “可能存在削波”是否命中：设备标志位或任一采样峰值达到近满刻度阈值 `0xFE00`。
 fn possible_clipping(telemetry: &TelemetryOutput) -> bool {
     telemetry.clipping
         || telemetry.left >= VU_CLIPPING_PEAK_THRESHOLD
@@ -283,7 +283,7 @@ fn possible_clipping_channels(telemetry: &TelemetryOutput) -> (&'static str, boo
 
 fn possible_clipping_text(telemetry: &TelemetryOutput, style: Style) -> String {
     let (channels, hit) = possible_clipping_channels(telemetry);
-    let text = format!("可能削波：{channels}");
+    let text = format!("可能存在削波：{channels}");
     if hit { style.bad(&text) } else { text }
 }
 
@@ -367,7 +367,7 @@ pub fn render_status(
 pub fn watch_line(sample: &WatchSample) -> String {
     let telemetry = &sample.telemetry;
     let mut line = format!(
-        "#{:04}  {:>6.2}s  VU 左={} 右={} 综合={}  {}  可能削波={}",
+        "#{:04}  {:>6.2}s  VU 左={} 右={} 综合={}  {}  可能存在削波={}",
         sample.seq,
         f64::from(u32::try_from(sample.elapsed_ms).unwrap_or(u32::MAX)) / 1_000.0,
         telemetry.left,
@@ -393,7 +393,7 @@ pub fn watch_line(sample: &WatchSample) -> String {
 #[must_use]
 pub fn telemetry_summary(telemetry: &TelemetryOutput) -> String {
     let mut summary = format!(
-        "VU 左={} 右={} 综合={}  {}  可能削波={}",
+        "VU 左={} 右={} 综合={}  {}  可能存在削波={}",
         telemetry.left,
         telemetry.right,
         telemetry.average,
@@ -452,146 +452,142 @@ pub fn pre_gain_bar(db: f32, width: usize) -> String {
 
 /// 全屏 `watch` 一帧所需的全部信息。
 pub struct WatchScreen<'a> {
-    pub firmware_version: Option<&'a str>,
     pub snapshot: Option<&'a DeviceSnapshot>,
     pub sample: &'a WatchSample,
     pub meters: &'a MeterBank,
-    /// 本次 watch 会话中遥测命中“可能削波”的采样次数（主机侧累计，非设备终身计数）。
+    pub raw_stats: &'a RawBankStats,
     pub clipping_count: u64,
-    pub actual_sample_hz: Option<f32>,
     pub actual_frame_hz: Option<f32>,
     pub interval_ms: u64,
     pub width: usize,
     pub style: Style,
 }
 
-fn format_dbfs_value(db: Option<f32>, style: Style, with_unit: bool) -> String {
+/// 固定 5 字符宽度的 dBFS 字段：符号 + 两位整数位 + 小数点 + 一位小数。
+/// 不足两位整数用前导空格（如 `-22.1`、` -0.3`）；`raw=0`、低于 `-99.9` 或非有限值
+/// 使用同宽 `-∞` 占位，确保数值变化时字段宽度不变。
+#[must_use]
+pub fn format_dbfs_fixed(db: Option<f32>) -> String {
     match db {
-        Some(db) => {
-            let text = if with_unit {
-                format!("{db:.1} dBFS")
-            } else {
-                format!("{db:.1}")
-            };
-            style.paint(zone_ansi(meter::zone_for_dbfs(db)), &text)
+        Some(value) if value.is_finite() && value >= -99.95 => {
+            format!("{:>5.1}", value.min(0.0))
         }
-        None => style.label(if with_unit { "−∞ dBFS" } else { "−∞" }),
+        _ => format!("{:>5}", "-∞"),
     }
+}
+
+fn styled_dbfs(db: Option<f32>, style: Style) -> String {
+    let text = format_dbfs_fixed(db);
+    match db {
+        Some(value) if value.is_finite() && value >= -99.95 => {
+            style.paint(zone_ansi(meter::zone_for_dbfs(value)), &text)
+        }
+        _ => style.label(&text),
+    }
+}
+
+fn format_optional_raw(value: Option<u16>) -> String {
+    value.map_or_else(|| format!("{:>5}", "—"), |raw| format!("{raw:>5}"))
 }
 
 /// `watch` 全屏画面（TTY 默认，固定约 20 Hz 重绘）；调用方负责清屏/备用屏幕切换。
 #[must_use]
-#[allow(clippy::too_many_lines, clippy::cast_precision_loss)]
+#[allow(clippy::too_many_lines)]
 pub fn render_watch_screen(frame: &WatchScreen<'_>) -> String {
     let width = frame.width.clamp(40, 200);
-    // 声音条尽可能吃满终端宽度；主音量/前置增益条仍是固定 16 格。
+    // 声音条尽可能吃满终端宽度；主音量/前置增益不参与拉宽。
     let bar_width = width;
     let telemetry = &frame.sample.telemetry;
     let style = frame.style;
     let mut lines = Vec::new();
-    let profile_text = frame
-        .snapshot
-        .map_or("未知固件", |snapshot| track_label(snapshot.track));
-    let firmware_text = frame
-        .firmware_version
-        .map_or_else(String::new, |version| format!("  ·  固件 {version}"));
-    lines.push(style.title(&format!("MOONDROP MM3A  ·  {profile_text}{firmware_text}")));
-    lines.push(format!(
-        "{}  ·  序号 {}  ·  已运行 {:.1} 秒",
-        style.label(&format!(
-            "采样率：{}",
-            format_sample_rate(telemetry.sample_rate_hz, Some(telemetry.sample_rate_raw))
-        )),
-        frame.sample.seq,
-        f64::from(u32::try_from(frame.sample.elapsed_ms).unwrap_or(u32::MAX)) / 1_000.0
-    ));
-    let sample_hz_text = match frame.actual_sample_hz {
-        Some(hz) => {
-            let target = 1_000.0 / frame.interval_ms.max(1) as f32;
-            let text = format!("采样 {hz:.1} Hz");
-            if hz < target * 0.9 {
-                style.warning(&text)
-            } else {
-                style.info(&text)
-            }
-        }
-        None => style.label("采样 — Hz"),
-    };
-    let frame_hz_text = match frame.actual_frame_hz {
-        Some(hz) => {
-            let text = format!("刷新 {hz:.1} Hz");
-            if hz < 18.0 {
-                style.warning(&text)
-            } else {
-                text
-            }
-        }
-        None => style.label("刷新 — Hz"),
+    let refresh = frame
+        .actual_frame_hz
+        .map_or_else(|| "—".to_owned(), |hz| format!("{hz:.1}"));
+    lines.push(style.title(&format!(
+        "MOONDROP MM3A  ·  采样率：{}  ·  轮询间隔 {} ms  ·  刷新 {refresh:>4} Hz",
+        format_sample_rate(telemetry.sample_rate_hz, None),
+        frame.interval_ms
+    )));
+    let possible = possible_clipping(telemetry);
+    let channels_label = possible_clipping_channels(telemetry).0;
+    let clip_text = if possible {
+        style.bad(&format!("可能存在削波：{channels_label}"))
+    } else {
+        format!("可能存在削波：{channels_label}")
     };
     lines.push(format!(
-        "{sample_hz_text}  ·  {frame_hz_text}（刷新目标 20 Hz）  ·  {}",
-        style.label(&format!("轮询间隔 {} ms", frame.interval_ms))
+        "{clip_text}  ·  可能存在削波次数：{:>3}  ·  {}",
+        frame.clipping_count,
+        style.label("按 Ctrl-C 退出，按 C 重置峰值记录")
     ));
     lines.push(String::new());
-    let (volume_bar, volume_text, muted_text) = match frame.snapshot {
+    let (volume_bar, volume_text, muted_text, pre_gain_text) = match frame.snapshot {
         Some(snapshot) => {
             let bar = master_volume_bar(snapshot.master_volume, 16);
             let bar = if style.color { style.info(&bar) } else { bar };
+            let muted = if snapshot.muted {
+                style.bad("是")
+            } else {
+                style.good("否")
+            };
+            let pre_gain = format!("{:>6.2} dB", snapshot.pre_gain_db);
+            let pre_gain = if style.color {
+                style.info(&pre_gain)
+            } else {
+                pre_gain
+            };
             (
                 bar,
-                format!("{}/16", snapshot.master_volume),
-                if snapshot.muted {
-                    style.bad("是")
-                } else {
-                    style.good("否")
-                },
+                format!("{:>2}/16", snapshot.master_volume),
+                muted,
+                pre_gain,
             )
         }
-        None => ("░".repeat(16), "—".to_owned(), "—".to_owned()),
+        None => (
+            "░".repeat(16),
+            "—".to_owned(),
+            "—".to_owned(),
+            "—".to_owned(),
+        ),
     };
     lines.push(format!(
-        "主音量  {volume_bar}  {volume_text:<5}  ·  静音：{muted_text}"
+        "主音量  {volume_bar}  {volume_text}  ·  静音：{muted_text}  ·  前置增益  {pre_gain_text}"
     ));
-    let (pre_gain_bar_text, pre_gain_text) = match frame.snapshot {
-        Some(snapshot) => {
-            let bar = pre_gain_bar(snapshot.pre_gain_db, 16);
-            let bar = if style.color { style.info(&bar) } else { bar };
-            (bar, format!("{:+.2} dB", snapshot.pre_gain_db))
-        }
-        None => ("░".repeat(16), "—".to_owned()),
-    };
-    lines.push(format!("前置增益  {pre_gain_bar_text}  {pre_gain_text}"));
     lines.push(String::new());
     let channels = [
-        ("左声道", &frame.meters.left, "电平"),
-        ("右声道", &frame.meters.right, "电平"),
-        ("综合  ", &frame.meters.average, "平均"),
+        ("左声道", &frame.meters.left, &frame.raw_stats.left, "电平"),
+        (
+            "右声道",
+            &frame.meters.right,
+            &frame.raw_stats.right,
+            "电平",
+        ),
+        (
+            "综合  ",
+            &frame.meters.average,
+            &frame.raw_stats.average,
+            "平均",
+        ),
     ];
-    for (label, channel, processed_label) in channels {
+    for (label, channel, raw_view, processed_label) in channels {
         let raw = channel.raw();
         let raw_value = channel.instantaneous_dbfs().map_or_else(
-            || style.label(&format!("{raw:>5} / 65535")),
-            |db| {
-                style.paint(
-                    zone_ansi(meter::zone_for_dbfs(db)),
-                    &format!("{raw:>5} / 65535"),
-                )
-            },
-        );
-        lines.push(format!("{label}  原始  {raw_value}"));
-        lines.push(raw_vu_bar(raw, bar_width, style));
-        let instant = format_dbfs_value(channel.instantaneous_dbfs(), style, true);
-        let smooth = format_dbfs_value(channel.smooth_display_dbfs(), style, false);
-        let hold = channel.hold_dbfs().map_or_else(
-            || "—".to_owned(),
-            |db| format_dbfs_value(Some(db), style, false),
-        );
-        let peak = channel.session_peak_dbfs().map_or_else(
-            || "—".to_owned(),
-            |db| format_dbfs_value(Some(db), style, false),
+            || style.label(&format!("{raw:>5}")),
+            |db| style.paint(zone_ansi(meter::zone_for_dbfs(db)), &format!("{raw:>5}")),
         );
         lines.push(format!(
-            "        {processed_label}  {instant}  平滑 {smooth}  峰值保持 {hold}  会话峰 {peak}"
+            "{label}  原始  {raw_value} / 65535  ·  1s低1% {}  ·  1s高1% {}  ·  会话峰 {}",
+            format_optional_raw(raw_view.low_1pct),
+            format_optional_raw(raw_view.high_1pct),
+            format_optional_raw(raw_view.session_peak)
+        ));
+        lines.push(raw_vu_bar(raw, bar_width, style));
+        let instant = styled_dbfs(channel.instantaneous_dbfs(), style);
+        let smooth = styled_dbfs(channel.smooth_display_dbfs(), style);
+        let hold = styled_dbfs(channel.hold_dbfs(), style);
+        let peak = styled_dbfs(channel.session_peak_dbfs(), style);
+        lines.push(format!(
+            "        {processed_label}  {instant} dBFS  平滑 {smooth}  峰值保持 {hold}  会话峰 {peak}"
         ));
         lines.push(dbfs_meter_bar(
             channel.smooth_db(),
@@ -600,22 +596,6 @@ pub fn render_watch_screen(frame: &WatchScreen<'_>) -> String {
             style,
         ));
     }
-    lines.push(String::new());
-    let possible = possible_clipping(telemetry);
-    let channels_label = possible_clipping_channels(telemetry).0;
-    let clip_text = if possible {
-        style.bad(&format!("可能削波：{channels_label}"))
-    } else {
-        format!("可能削波：{channels_label}")
-    };
-    lines.push(format!(
-        "{clip_text}  ·  本次可能削波次数：{}（按采样统计）  ·  BT 状态：{}",
-        frame.clipping_count,
-        telemetry
-            .bt_state
-            .map_or_else(|| "—".to_owned(), |state| state.to_string())
-    ));
-    lines.push(style.label("按 Ctrl-C 退出"));
     let mut out = lines.join("\n");
     out.push('\n');
     out

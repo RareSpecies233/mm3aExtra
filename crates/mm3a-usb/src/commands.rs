@@ -1,6 +1,6 @@
 //! 所有 CLI 命令的纯逻辑实现；只通过 `DeviceBackend` / `HidTransport` 接触传输层。
 
-use std::io::Write;
+use std::io::{Read, Write};
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::thread;
@@ -14,7 +14,7 @@ use crate::cli::{BrightnessCommand, Cli, Command};
 use crate::codec;
 use crate::error::CliError;
 use crate::human::{self, Style};
-use crate::meter::MeterBank;
+use crate::meter::{MeterBank, RawBankStats, RawStatsBank};
 use crate::output::{Runtime, SCHEMA_VERSION, emit_error_with_style, write_json_line, write_line};
 use crate::telemetry::{TelemetryOutput, WatchSample};
 use crate::transport::{DeviceBackend, DeviceInfo, HidTransport, select_device};
@@ -532,34 +532,105 @@ impl Drop for FullscreenTerminal<'_> {
 
 const SNAPSHOT_REFRESH_MS: u64 = 1_000;
 
-/// 全屏模式抬头信息（只读、尽力而为）：初始 page=0 快照与 `0x0C` 固件版本。
-fn read_watch_header(
+/// 全屏模式抬头信息（只读、尽力而为）：初始 page=0 快照（主音量/静音/前置增益）。
+/// 全屏不再显示固件版本/profile，因此不再查询 `0x0C`。
+fn read_watch_snapshot(
     transport: &mut dyn HidTransport,
     timeout_ms: u64,
     verbose: bool,
     err: &mut dyn Write,
-) -> (Option<DeviceSnapshot>, Option<String>) {
+) -> Option<DeviceSnapshot> {
     let mut snapshot = None;
-    let mut firmware_version = None;
     if let Ok(frame) = allowlist::status_snapshot_read(SnapshotPage::Status)
         && let Ok(response) = request_read(transport, &frame, timeout_ms, verbose, err)
         && let Ok(decoded) = codec::decode_status_snapshot(&response, "")
     {
         snapshot = Some(decoded);
     }
-    if let Ok(frame) = allowlist::firmware_version_read()
-        && let Ok(response) = request_read(transport, &frame, timeout_ms, verbose, err)
-        && let Ok(version) = codec::decode_firmware_version(&response)
-    {
-        firmware_version = Some(version);
+    snapshot
+}
+
+#[cfg(unix)]
+struct ResetKeyGuard {
+    saved_settings: String,
+}
+
+#[cfg(unix)]
+impl Drop for ResetKeyGuard {
+    fn drop(&mut self) {
+        let Ok(tty) = std::fs::File::open("/dev/tty") else {
+            return;
+        };
+        let _ = std::process::Command::new("stty")
+            .arg(&self.saved_settings)
+            .stdin(std::process::Stdio::from(tty))
+            .status();
     }
-    (snapshot, firmware_version)
+}
+
+#[cfg(not(unix))]
+struct ResetKeyGuard;
+
+/// 全屏 `watch` 的 `C/c` 快捷键监听：用系统 `stty -g` 保存终端设置，
+/// `stty cbreak -echo` 开启单键读取（保留 ISIG 让 Ctrl-C 继续触发现有信号处理）。
+/// 输入线程只阻塞读取 stdin 并置位 `reset`，不阻塞 20 Hz 主循环；守卫析构时恢复终端属性。
+/// 使用外部 `stty` 而不使用 `unsafe`（crate 禁止 unsafe code）。
+#[cfg(unix)]
+fn start_reset_key_listener(reset: Arc<AtomicBool>) -> Option<ResetKeyGuard> {
+    use std::process::{Command, Stdio};
+
+    let tty = std::fs::File::open("/dev/tty").ok()?;
+    let saved = Command::new("stty")
+        .arg("-g")
+        .stdin(Stdio::from(tty))
+        .output()
+        .ok()?;
+    if !saved.status.success() {
+        return None;
+    }
+    let saved_settings = String::from_utf8(saved.stdout).ok()?.trim().to_owned();
+    if saved_settings.is_empty() {
+        return None;
+    }
+    let tty = std::fs::File::open("/dev/tty").ok()?;
+    let entered = Command::new("stty")
+        .args(["cbreak", "-echo"])
+        .stdin(Stdio::from(tty))
+        .status()
+        .ok()?;
+    if !entered.success() {
+        return None;
+    }
+    thread::spawn(move || {
+        let mut stdin = std::io::stdin();
+        let mut buffer = [0_u8; 32];
+        loop {
+            match stdin.read(&mut buffer) {
+                Ok(0) => break,
+                Ok(count) => {
+                    if buffer[..count]
+                        .iter()
+                        .any(|byte| *byte == b'c' || *byte == b'C')
+                    {
+                        reset.store(true, Ordering::SeqCst);
+                    }
+                }
+                Err(error) if error.kind() == std::io::ErrorKind::Interrupted => {}
+                Err(_) => break,
+            }
+        }
+    });
+    Some(ResetKeyGuard { saved_settings })
+}
+
+#[cfg(not(unix))]
+fn start_reset_key_listener(_reset: Arc<AtomicBool>) -> Option<ResetKeyGuard> {
+    None
 }
 
 #[derive(Debug, Clone, Copy, Default)]
 struct FullscreenStats {
     clipping_count: u64,
-    actual_sample_hz: Option<f32>,
     actual_frame_hz: Option<f32>,
 }
 
@@ -614,6 +685,7 @@ fn sleep_until(deadline: Instant, stop: Option<&AtomicBool>) {
 /// 全屏 `watch` 专用循环：画面固定约 20 Hz（50 ms tick）刷新；page=1 按 `interval_ms` 轮询；
 /// page=0 快照约每 1 秒刷新一次（失败不终止轮询，下次窗口重试）。
 /// tick 与轮询均按单调时钟调度并丢弃逾期槽位，不积压；page=0/page=1 独立读取，不宣称原子合并。
+/// `reset` 置位时只重置峰值保持、dBFS 会话峰与原始会话峰（不改 1 秒窗口、削波计数与实时电平）。
 #[allow(clippy::too_many_arguments, clippy::too_many_lines)]
 fn watch_loop_fullscreen(
     transport: &mut dyn HidTransport,
@@ -621,12 +693,14 @@ fn watch_loop_fullscreen(
     interval_ms: u64,
     initial_snapshot: Option<DeviceSnapshot>,
     stop: Option<&AtomicBool>,
+    reset: Option<&AtomicBool>,
     verbose: bool,
     err: &mut dyn Write,
     mut on_frame: impl FnMut(
         &WatchSample,
         Option<&DeviceSnapshot>,
         &MeterBank,
+        &RawBankStats,
         FullscreenStats,
     ) -> Result<(), CliError>,
 ) -> Result<(), CliError> {
@@ -648,13 +722,17 @@ fn watch_loop_fullscreen(
     let mut snapshot = initial_snapshot;
     let mut last_telemetry: Option<TelemetryOutput> = None;
     let mut meters = MeterBank::new();
+    let mut raw_stats = RawStatsBank::new();
     let mut sample_seq = 0_u64;
     let mut clipping_count = 0_u64;
-    let mut sample_rate = RateCounter::default();
     let mut frame_rate = RateCounter::default();
     loop {
         if stop.is_some_and(|flag| flag.load(Ordering::SeqCst)) {
             break;
+        }
+        if reset.is_some_and(|flag| flag.swap(false, Ordering::SeqCst)) {
+            meters.reset_peaks();
+            raw_stats.reset_peaks();
         }
         let now = Instant::now();
         if now >= next_poll {
@@ -664,8 +742,8 @@ fn watch_loop_fullscreen(
                 clipping_count = clipping_count.saturating_add(1);
             }
             meters.apply_sample(&telemetry);
+            raw_stats.push_sample(start.elapsed().as_secs_f64(), &telemetry);
             sample_seq = sample_seq.saturating_add(1);
-            sample_rate.mark(Instant::now());
             last_telemetry = Some(telemetry);
             next_poll = schedule_next(next_poll, poll_period, Instant::now());
         }
@@ -695,14 +773,21 @@ fn watch_loop_fullscreen(
             continue;
         };
         frame_rate.mark(now);
-        let elapsed_ms = u64::try_from(now.duration_since(start).as_millis()).unwrap_or(u64::MAX);
+        let elapsed = now.duration_since(start);
+        let elapsed_ms = u64::try_from(elapsed.as_millis()).unwrap_or(u64::MAX);
         let display_sample = WatchSample::new(sample_seq, elapsed_ms, telemetry.clone());
+        let raw_view = raw_stats.view(elapsed.as_secs_f64());
         let stats = FullscreenStats {
             clipping_count,
-            actual_sample_hz: sample_rate.hz(),
             actual_frame_hz: frame_rate.hz(),
         };
-        on_frame(&display_sample, snapshot.as_ref(), &meters, stats)?;
+        on_frame(
+            &display_sample,
+            snapshot.as_ref(),
+            &meters,
+            &raw_view,
+            stats,
+        )?;
         next_frame = schedule_next(next_frame, frame_period, Instant::now());
     }
     Ok(())
@@ -746,11 +831,13 @@ fn run_watch(
     };
 
     if let Some(flag) = interrupted {
-        let (initial_snapshot, firmware_version) =
-            read_watch_header(transport.as_mut(), timeout_ms, verbose, &mut *runtime.err);
+        let initial_snapshot =
+            read_watch_snapshot(transport.as_mut(), timeout_ms, verbose, &mut *runtime.err);
         let out = &mut *runtime.out;
         let err = &mut *runtime.err;
         let mut terminal = FullscreenTerminal::enter(out)?;
+        let reset_requested = Arc::new(AtomicBool::new(false));
+        let _key_guard = start_reset_key_listener(Arc::clone(&reset_requested));
         let width = human::terminal_width();
         let result = watch_loop_fullscreen(
             transport.as_mut(),
@@ -758,16 +845,16 @@ fn run_watch(
             interval_ms,
             initial_snapshot,
             Some(&flag),
+            Some(&reset_requested),
             verbose,
             err,
-            |sample, snapshot, meters, stats| {
+            |sample, snapshot, meters, raw_stats, stats| {
                 let screen = human::render_watch_screen(&human::WatchScreen {
-                    firmware_version: firmware_version.as_deref(),
                     snapshot,
                     sample,
                     meters,
+                    raw_stats,
                     clipping_count: stats.clipping_count,
-                    actual_sample_hz: stats.actual_sample_hz,
                     actual_frame_hz: stats.actual_frame_hz,
                     interval_ms,
                     width,
@@ -962,11 +1049,14 @@ mod fullscreen_loop_tests {
             .expect("测试快照必须可解码");
         let stop = Arc::new(AtomicBool::new(false));
         let stop_from_callback = Arc::clone(&stop);
+        let reset = Arc::new(AtomicBool::new(false));
+        let reset_from_callback = Arc::clone(&reset);
         let mut frames = 0_u32;
         let mut last_clip_count = 0_u64;
         let mut last_frame_hz: Option<f32> = None;
-        let mut last_sample_hz: Option<f32> = None;
         let mut meter_saw_raw = false;
+        let mut raw_stats_seen = false;
+        let mut last_raw_high: Option<u16> = None;
         let mut err = Vec::new();
         let mut transport_mut = transport.clone();
         let started = Instant::now();
@@ -976,16 +1066,21 @@ mod fullscreen_loop_tests {
             20, // 50 Hz HID 轮询；画面固定较慢（目标 20 Hz）
             Some(snapshot),
             Some(&stop),
+            Some(&reset),
             false,
             &mut err,
-            |sample, snapshot, meters, stats| {
+            |sample, snapshot, meters, raw_stats, stats| {
                 frames += 1;
                 assert!(snapshot.is_some());
                 assert_eq!(sample.telemetry.sample_rate_hz, Some(96_000));
                 last_clip_count = stats.clipping_count;
                 last_frame_hz = stats.actual_frame_hz;
-                last_sample_hz = stats.actual_sample_hz;
                 meter_saw_raw |= meters.left.raw() > 0;
+                raw_stats_seen |= raw_stats.left.session_peak.is_some();
+                last_raw_high = raw_stats.left.high_1pct;
+                if frames == 10 {
+                    reset_from_callback.store(true, Ordering::SeqCst);
+                }
                 if frames >= 20 {
                     stop_from_callback.store(true, Ordering::SeqCst);
                 }
@@ -1000,14 +1095,12 @@ mod fullscreen_loop_tests {
             "20 帧耗时应远小于 3 秒，实际 {elapsed:?}"
         );
         assert!(meter_saw_raw, "MeterBank 应收到遥测原始值");
-        assert!(last_clip_count >= 1, "至少一次采样命中可能削波");
+        assert!(raw_stats_seen, "RawStatsBank 应收到原始会话峰");
+        assert!(last_raw_high.is_some(), "1 秒窗口应计算原始 1% high");
+        assert!(last_clip_count >= 1, "至少一次采样命中可能存在削波");
         assert!(
             last_frame_hz.is_some_and(|hz| hz > 10.0),
             "重绘应有实质速率（目标约 20 Hz），实际 {last_frame_hz:?}"
-        );
-        assert!(
-            last_sample_hz.is_some_and(|hz| hz > 10.0),
-            "20 ms 轮询下采样率应可测，实际 {last_sample_hz:?}"
         );
         let sent = transport.write_calls();
         assert!(sent >= 5, "应至少发出若干 0x26 读取请求，实际 {sent}");

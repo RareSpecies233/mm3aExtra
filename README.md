@@ -3,13 +3,13 @@
 面向 MOONDROP MM3A 的最小工具仓库：日常 USB CLI + 固件获取、检查、差异化、构建、验证与受控 BLE 刷写工具，以及最小自定义固件 `v2-mini`。本目录自包含，不需要访问父目录。
 
 > 状态：2027-01-01 离线实现与验证完成；**已实机刷写 `v2-mini` 并完成刷后 USB 只读 Gate 0**（`0x26 page=0/1` 回包，`status` 识别 `V2Mini`）。
-> `mm3a-usb` 人类可用性优化已完成：`help` 一次看全、中文输出、TTY 少量颜色；`watch` 固定约 20 Hz 全屏重绘（数值与条形图分行，声音条满宽、主音量/前置增益保持 16 格），保留彩色原始电平条并新增主机侧 dBFS 平滑/峰值保持/会话峰、主音量/前置增益条、静音与“可能削波”状态/本次采样次数（默认 HID 轮询 50 ms）。
+> `mm3a-usb` 人类可用性优化已完成：`help` 一次看全、中文输出、TTY 少量颜色；`watch` 固定约 20 Hz 精简全屏（数值与条形图分行，声音条满宽；固定宽度 dBFS/raw 字段；原始 1s P1/P99 与会话峰；dBFS 平滑/峰值保持/会话峰；`C` 仅重置峰值保持与会话峰；默认 HID 轮询 50 ms）。
 > 尚未验证：亮度写入/持久化、官方 Hub 网页与手机 App 兼容性、长时禁休眠等；后续实机测试仍需用户逐项明确授权。
 > 工作起点：先读 [AGENTS.md](AGENTS.md)，再读 [HANDOFF.md](HANDOFF.md)。
 
 ## 两个产品
 
-1. **`mm3a-usb`**（`crates/mm3a-usb`）：日常 USB HID CLI。`info` / `status` / `watch` 只读状态快照（`0x26 page=0`）与 VU/采样率遥测（`page=1`）；`brightness get/set` 通过 `0x25` 的 Stock 亮度子集读写 0..255，默认只改 RAM，`--persist` 才写 NVRAM；SET 后回读确认。不提供音量、PEQ、刷机、关机、清配对。默认中文人类输出、TTY 少量颜色；`mm3a-usb help` / `help-all` 一次列出全部命令的用法、示例与注意事项；`watch` 在 TTY 下默认约 20 Hz 全屏刷新（Ctrl-C 恢复终端；数值行与条形图分行，声音条占满终端宽度，主音量/前置增益固定 16 格；保留彩色原始 VU 条，并显示主机侧 dBFS 平滑电平条、峰值保持/会话峰、主音量条、前置增益条、静音，以及“可能削波”状态与本次可能削波次数；HID 轮询默认 50 ms，可用 `--interval-ms 20` 提升采样率），`watch --line` 逐行，`--json` 始终无颜色的 JSON Lines 且 schema 不变。另有只读 Gate 0 探针 `mm3a-hid-probe`。
+1. **`mm3a-usb`**（`crates/mm3a-usb`）：日常 USB HID CLI。`info` / `status` / `watch` 只读状态快照（`0x26 page=0`）与 VU/采样率遥测（`page=1`）；`brightness get/set` 通过 `0x25` 的 Stock 亮度子集读写 0..255，默认只改 RAM，`--persist` 才写 NVRAM；SET 后回读确认。不提供音量、PEQ、刷机、关机、清配对。默认中文人类输出、TTY 少量颜色；`mm3a-usb help` / `help-all` 一次列出全部命令的用法、示例与注意事项；`watch` 在 TTY 下默认约 20 Hz 精简全屏（Ctrl-C 恢复终端；每个声道四行：原始数值 → 满宽彩色原始条 → 电平数值 → 满宽 dBFS 条含 ◆；原始值含 1s低1%/1s高1%（P1/P99 线性插值）与原始会话峰；dBFS 固定宽度、平滑/峰值保持/会话峰；`C` 仅重置峰值保持与会话峰；主音量/前置增益/静音精简一行；文案统一“可能存在削波”；HID 轮询默认 50 ms，可用 `--interval-ms 20`），`watch --line` 逐行，`--json` 始终无颜色的 JSON Lines 且 schema 不变。另有只读 Gate 0 探针 `mm3a-hid-probe`。
 2. **`mm3a-fw`**（`crates/mm3a-fw`）：固件生命周期工具。`firmware fetch / inspect / diff / build / verify / flash`。刷写只走 BLE FF15，真实刷写需显式 `--yes`（TTY 再输入 `FLASH`；非 TTY 还需 `--ack-usb-unplugged`、`--ack-stable-power`），终块后保持连接 ≥5 秒，失败不重试/不回滚。`--dry-run` 只做文件校验、BLE 预检与计划输出。
 
 `v2-mini`（profile id `4`，独立于旧三档）只包含：UAC1 FU ID=2（17 档系统原生音量）、静态禁用三条自动休眠/关机路径、`HID 0x25` 亮度 0..255（仅 Stock、显式持久化）、`HID 0x26` 只读快照/遥测（`profile_id=4`，`max_peq_bands=0`）、保留原厂 BLE F5 保存语义。不启用 18 段 PEQ、BLE F31、动态休眠、自定义 RGB、VU 律动、输入切换、平衡、单声道、游戏模式、有线 OTA。设计见 [docs/V2MINI_DESIGN.md](docs/V2MINI_DESIGN.md)。
