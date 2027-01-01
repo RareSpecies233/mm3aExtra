@@ -81,14 +81,15 @@
 - [x] `brightness get`
 - [x] `brightness set <0..255> [--persist]`
 - [x] 统一超时、退出码、错误模型（1..6）
-- [x] mock HID 单元测试（109 项通过：97 库 + 12 二进制；含固定 64 B 帧向量、回读、超时/错包/错误 JSON）
+- [x] mock HID 单元测试（115 项通过：103 库 + 12 二进制；含固定 64 B 帧向量、回读、超时/错包/错误 JSON、电平表处理与全屏循环 mock）
 - [x] 只允许 `0x25` 亮度子集、`0x26` 只读；可选 `0x3B` 未实现
 - [x] 不包含 OTA、raw 写、清配对、关机、音量
 - [x] 2027-01-01 `v2-mini` 实机只读验证：`mm3a-usb info`、`mm3a-hid-probe`、`status --json`、`brightness get --json` 全部 exit 0；`status` 识别 `V2Mini`、自动休眠关闭、采样率 96 kHz；`watch` 全屏与 `--line` 经伪终端只读实测（Ctrl-C 恢复终端退出 0；逐行 7 样本无 ANSI）
-- [x] 人类可用性优化（2027-01-01）：`help`/`help-all`/`--help-all` 一次看全；中文人类输出与错误提示；TTY 少量颜色（非 TTY/`NO_COLOR`/`--json`/`--line` 无 ANSI）；`watch` TTY 默认全屏刷新（备用屏幕+VU 条+主音量条+前置增益条+静音状态+削波状态/本次削波次数+终端恢复守卫），`--line`/非 TTY 逐行；`--json` 字段、退出码、HID 行为不变；clippy 0 警告；Release 已重编
+- [x] 人类可用性优化（2027-01-01）：`help`/`help-all`/`--help-all` 一次看全；中文人类输出与错误提示；TTY 少量颜色（非 TTY/`NO_COLOR`/`--json`/`--line` 无 ANSI）；`watch` 全屏约 60 Hz 重绘（保留彩色原始 VU 条 + dBFS 平滑/峰值保持/会话峰 + 主音量条/前置增益条/静音 + 可能削波状态/声道与本次按采样次数 + 终端恢复守卫），默认 `--interval-ms 50`（可显式 20），实测采样/刷新 Hz 显示；`--line`/非 TTY 逐行；`--json` 字段、退出码、HID 行为不变；clippy 0 警告；Release 已重编
 
 完成标准：离线 mock 全绿；Gate 0 通过后才在实机做只读验证；写入测试单独授权。——只读部分已达成；写入测试未运行。
 
+- [ ] 最新双电平表/60 Hz 全屏的真机伪终端验证（2027-01-01 因设备被用户既有 `./mm3a-usb watch --interval-ms 20` 进程独占未运行；mock 循环/渲染/处理单测通过）
 ## M7 — `mm3a-fw` 构建/验证/刷写（代码与 mock 完成；真实刷写已执行）
 
 - [x] `build`：调用离线构建器，生成并校验修改版镜像（支持已有三档 + v2-mini；逐字节复核）

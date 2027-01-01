@@ -14,6 +14,7 @@ use crate::cli::{BrightnessCommand, Cli, Command};
 use crate::codec;
 use crate::error::CliError;
 use crate::human::{self, Style};
+use crate::meter::MeterBank;
 use crate::output::{Runtime, SCHEMA_VERSION, emit_error_with_style, write_json_line, write_line};
 use crate::telemetry::{TelemetryOutput, WatchSample};
 use crate::transport::{DeviceBackend, DeviceInfo, HidTransport, select_device};
@@ -555,10 +556,65 @@ fn read_watch_header(
     (snapshot, firmware_version)
 }
 
-/// 全屏 `watch` 专用循环：page=1 按 `interval_ms` 轮询；page=0 快照约每 1 秒刷新一次
-/// （用于主音量条、静音状态与抬头 profile）。page=0 读取失败不会终止 page=1 轮询，
-/// 下次刷新窗口仍会重试；两者是独立读取，不做原子性合并声明。
-#[allow(clippy::too_many_arguments)]
+#[derive(Debug, Clone, Copy, Default)]
+struct FullscreenStats {
+    clipping_count: u64,
+    actual_sample_hz: Option<f32>,
+    actual_frame_hz: Option<f32>,
+}
+
+#[derive(Debug, Default)]
+struct RateCounter {
+    intervals: u32,
+    sum_secs: f64,
+    last: Option<Instant>,
+}
+
+impl RateCounter {
+    fn mark(&mut self, now: Instant) {
+        if let Some(prev) = self.last {
+            let dt = now.duration_since(prev).as_secs_f64();
+            if dt > 0.0 {
+                self.sum_secs += dt;
+                self.intervals = self.intervals.saturating_add(1);
+            }
+        }
+        self.last = Some(now);
+    }
+
+    fn hz(&self) -> Option<f32> {
+        if self.intervals >= 5 && self.sum_secs > 0.0 {
+            #[allow(clippy::cast_possible_truncation)]
+            Some((f64::from(self.intervals) / self.sum_secs) as f32)
+        } else {
+            None
+        }
+    }
+}
+
+fn schedule_next(deadline: Instant, period: Duration, now: Instant) -> Instant {
+    let next = deadline + period;
+    if next <= now { now + period } else { next }
+}
+
+fn sleep_until(deadline: Instant, stop: Option<&AtomicBool>) {
+    const MAX_SLICE: Duration = Duration::from_millis(10);
+    loop {
+        if stop.is_some_and(|flag| flag.load(Ordering::SeqCst)) {
+            break;
+        }
+        let now = Instant::now();
+        if now >= deadline {
+            break;
+        }
+        thread::sleep(deadline.duration_since(now).min(MAX_SLICE));
+    }
+}
+
+/// 全屏 `watch` 专用循环：画面固定约 60 Hz（16.667 ms tick）刷新；page=1 按 `interval_ms` 轮询；
+/// page=0 快照约每 1 秒刷新一次（失败不终止轮询，下次窗口重试）。
+/// tick 与轮询均按单调时钟调度并丢弃逾期槽位，不积压；page=0/page=1 独立读取，不宣称原子合并。
+#[allow(clippy::too_many_arguments, clippy::too_many_lines)]
 fn watch_loop_fullscreen(
     transport: &mut dyn HidTransport,
     timeout_ms: u64,
@@ -567,46 +623,87 @@ fn watch_loop_fullscreen(
     stop: Option<&AtomicBool>,
     verbose: bool,
     err: &mut dyn Write,
-    mut on_frame: impl FnMut(WatchSample, Option<&DeviceSnapshot>) -> Result<(), CliError>,
+    mut on_frame: impl FnMut(
+        &WatchSample,
+        Option<&DeviceSnapshot>,
+        &MeterBank,
+        FullscreenStats,
+    ) -> Result<(), CliError>,
 ) -> Result<(), CliError> {
     validate_interval_ms(interval_ms)?;
     let telemetry_frame = allowlist::status_snapshot_read(SnapshotPage::Telemetry)?;
     let snapshot_frame = allowlist::status_snapshot_read(SnapshotPage::Status)?;
+    let frame_period = Duration::from_micros(16_667);
+    let poll_period = Duration::from_millis(interval_ms);
+    let snapshot_period = Duration::from_millis(SNAPSHOT_REFRESH_MS);
     let start = Instant::now();
-    let mut seq = 0_u64;
+    let mut next_frame = start;
+    let mut next_poll = start;
+    let mut next_snapshot = if initial_snapshot.is_some() {
+        start + snapshot_period
+    } else {
+        start
+    };
+    let mut last_advance = start;
     let mut snapshot = initial_snapshot;
-    let mut last_snapshot_at = snapshot.as_ref().map(|_| Instant::now());
+    let mut last_telemetry: Option<TelemetryOutput> = None;
+    let mut meters = MeterBank::new();
+    let mut sample_seq = 0_u64;
+    let mut clipping_count = 0_u64;
+    let mut sample_rate = RateCounter::default();
+    let mut frame_rate = RateCounter::default();
     loop {
         if stop.is_some_and(|flag| flag.load(Ordering::SeqCst)) {
             break;
         }
-        if seq > 0 {
-            sleep_interruptible(interval_ms, stop);
-            if stop.is_some_and(|flag| flag.load(Ordering::SeqCst)) {
-                break;
+        let now = Instant::now();
+        if now >= next_poll {
+            let response = request_read(transport, &telemetry_frame, timeout_ms, verbose, err)?;
+            let telemetry = codec::decode_telemetry(&response)?;
+            if telemetry.clipping {
+                clipping_count = clipping_count.saturating_add(1);
             }
+            meters.apply_sample(&telemetry);
+            sample_seq = sample_seq.saturating_add(1);
+            sample_rate.mark(Instant::now());
+            last_telemetry = Some(telemetry);
+            next_poll = schedule_next(next_poll, poll_period, Instant::now());
         }
-        let refresh_snapshot = last_snapshot_at
-            .is_none_or(|at| at.elapsed() >= Duration::from_millis(SNAPSHOT_REFRESH_MS));
-        if refresh_snapshot {
+        let now = Instant::now();
+        if now >= next_snapshot {
             if let Ok(response) = request_read(transport, &snapshot_frame, timeout_ms, verbose, err)
                 && let Ok(decoded) = codec::decode_status_snapshot(&response, "")
             {
                 snapshot = Some(decoded);
             }
-            last_snapshot_at = Some(Instant::now());
+            next_snapshot = schedule_next(next_snapshot, snapshot_period, Instant::now());
         }
-        let response = request_read(transport, &telemetry_frame, timeout_ms, verbose, err)?;
-        let telemetry = codec::decode_telemetry(&response)?;
-        if stop.is_some_and(|flag| flag.load(Ordering::SeqCst)) {
-            break;
+        let now = Instant::now();
+        if now < next_frame {
+            let wake = next_frame.min(next_poll).min(next_snapshot);
+            if wake > now {
+                sleep_until(wake, stop);
+            }
+            continue;
         }
-        seq += 1;
-        let elapsed_ms = u64::try_from(start.elapsed().as_millis()).unwrap_or(u64::MAX);
-        on_frame(
-            WatchSample::new(seq, elapsed_ms, telemetry),
-            snapshot.as_ref(),
-        )?;
+        let now = Instant::now();
+        let dt_secs = now.duration_since(last_advance).as_secs_f32();
+        meters.advance(dt_secs);
+        last_advance = now;
+        let Some(telemetry) = last_telemetry.as_ref() else {
+            next_frame = schedule_next(next_frame, frame_period, Instant::now());
+            continue;
+        };
+        frame_rate.mark(now);
+        let elapsed_ms = u64::try_from(now.duration_since(start).as_millis()).unwrap_or(u64::MAX);
+        let display_sample = WatchSample::new(sample_seq, elapsed_ms, telemetry.clone());
+        let stats = FullscreenStats {
+            clipping_count,
+            actual_sample_hz: sample_rate.hz(),
+            actual_frame_hz: frame_rate.hz(),
+        };
+        on_frame(&display_sample, snapshot.as_ref(), &meters, stats)?;
+        next_frame = schedule_next(next_frame, frame_period, Instant::now());
     }
     Ok(())
 }
@@ -655,7 +752,6 @@ fn run_watch(
         let err = &mut *runtime.err;
         let mut terminal = FullscreenTerminal::enter(out)?;
         let width = human::terminal_width();
-        let mut clipping_count = 0_u64;
         let result = watch_loop_fullscreen(
             transport.as_mut(),
             timeout_ms,
@@ -664,15 +760,15 @@ fn run_watch(
             Some(&flag),
             verbose,
             err,
-            |sample, snapshot| {
-                if sample.telemetry.clipping {
-                    clipping_count = clipping_count.saturating_add(1);
-                }
+            |sample, snapshot, meters, stats| {
                 let screen = human::render_watch_screen(&human::WatchScreen {
                     firmware_version: firmware_version.as_deref(),
                     snapshot,
-                    sample: &sample,
-                    clipping_count,
+                    sample,
+                    meters,
+                    clipping_count: stats.clipping_count,
+                    actual_sample_hz: stats.actual_sample_hz,
+                    actual_frame_hz: stats.actual_frame_hz,
                     interval_ms,
                     width,
                     style,
@@ -794,5 +890,127 @@ mod terminal_guard_tests {
             1,
             "重复 leave 不得重复写恢复序列"
         );
+    }
+}
+
+#[cfg(test)]
+mod fullscreen_loop_tests {
+    use super::*;
+    use crate::mock::MockTransport;
+    use mm3a_protocol::constants::HID_REPORT_LEN;
+
+    fn hid_response(cmd: u8, payload: &[u8]) -> [u8; HID_REPORT_LEN] {
+        let mut frame = [0_u8; HID_REPORT_LEN];
+        frame[0] = 0x4B;
+        frame[1] = 0x80;
+        frame[2] = cmd;
+        frame[3] = u8::try_from(payload.len()).expect("payload length fits u8");
+        frame[4..4 + payload.len()].copy_from_slice(payload);
+        frame
+    }
+
+    fn snapshot_payload() -> [u8; 24] {
+        let mut payload = [0_u8; 24];
+        payload[0] = 0x20;
+        payload[1] = 4; // v2-mini
+        payload[4] = 8; // master_volume
+        payload[6] = 1; // eq preset
+        payload[7..9].copy_from_slice(&(-60_i16).to_be_bytes());
+        payload[13] = 200;
+        payload[14..17].copy_from_slice(&[10, 10, 10]);
+        payload[17] = 10;
+        payload[20] = 0xFF;
+        payload[21] = 1;
+        payload[22] = 1;
+        payload
+    }
+
+    fn telemetry_payload(
+        left: u16,
+        right: u16,
+        average: u16,
+        rate_raw: u8,
+        clipping: u8,
+        bt_state: u8,
+    ) -> [u8; 24] {
+        let mut payload = [0_u8; 24];
+        payload[0] = 0x21;
+        payload[1] = 0x01;
+        payload[2..4].copy_from_slice(&left.to_le_bytes());
+        payload[4..6].copy_from_slice(&right.to_le_bytes());
+        payload[6..8].copy_from_slice(&average.to_le_bytes());
+        payload[8] = rate_raw;
+        payload[9] = clipping;
+        payload[10] = bt_state;
+        payload
+    }
+
+    #[test]
+    fn fullscreen_loop_redraws_fast_polls_and_counts_possible_clipping() {
+        let transport = MockTransport::new();
+        for index in 0..200_u32 {
+            let left = u16::try_from(1_000 + index * 40).unwrap_or(u16::MAX);
+            let right = left / 2;
+            let average = left / 3;
+            let clipping = u8::from(index.is_multiple_of(17));
+            transport.queue_frame(hid_response(
+                0x26,
+                &telemetry_payload(left, right, average, 10, clipping, 1),
+            ));
+        }
+        let snapshot = codec::decode_status_snapshot(&hid_response(0x26, &snapshot_payload()), "")
+            .expect("测试快照必须可解码");
+        let stop = Arc::new(AtomicBool::new(false));
+        let stop_from_callback = Arc::clone(&stop);
+        let mut frames = 0_u32;
+        let mut last_clip_count = 0_u64;
+        let mut last_frame_hz: Option<f32> = None;
+        let mut last_sample_hz: Option<f32> = None;
+        let mut meter_saw_raw = false;
+        let mut err = Vec::new();
+        let mut transport_mut = transport.clone();
+        let started = Instant::now();
+        watch_loop_fullscreen(
+            &mut transport_mut,
+            200,
+            20, // 50 Hz HID 轮询；画面应更快（目标 60 Hz）
+            Some(snapshot),
+            Some(&stop),
+            false,
+            &mut err,
+            |sample, snapshot, meters, stats| {
+                frames += 1;
+                assert!(snapshot.is_some());
+                assert_eq!(sample.telemetry.sample_rate_hz, Some(96_000));
+                last_clip_count = stats.clipping_count;
+                last_frame_hz = stats.actual_frame_hz;
+                last_sample_hz = stats.actual_sample_hz;
+                meter_saw_raw |= meters.left.raw() > 0;
+                if frames >= 30 {
+                    stop_from_callback.store(true, Ordering::SeqCst);
+                }
+                Ok(())
+            },
+        )
+        .expect("全屏 mock 循环不应失败");
+        let elapsed = started.elapsed();
+        assert!(frames >= 30, "应至少渲染 30 帧，实际 {frames}");
+        assert!(
+            elapsed < Duration::from_secs(3),
+            "30 帧耗时应远小于 3 秒，实际 {elapsed:?}"
+        );
+        assert!(meter_saw_raw, "MeterBank 应收到遥测原始值");
+        assert!(last_clip_count >= 1, "至少一次采样命中可能削波");
+        assert!(
+            last_frame_hz.is_some_and(|hz| hz > 25.0),
+            "重绘应有实质速率（目标约 60 Hz），实际 {last_frame_hz:?}"
+        );
+        assert!(
+            last_sample_hz.is_some_and(|hz| hz > 10.0),
+            "20 ms 轮询下采样率应可测，实际 {last_sample_hz:?}"
+        );
+        let sent = transport.write_calls();
+        assert!(sent >= 5, "应至少发出若干 0x26 读取请求，实际 {sent}");
+        assert!(err.is_empty(), "verbose=false 时不应有诊断输出");
     }
 }

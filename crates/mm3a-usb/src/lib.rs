@@ -9,6 +9,7 @@ pub mod codec;
 pub mod commands;
 pub mod error;
 pub mod human;
+pub mod meter;
 pub mod output;
 pub mod probe;
 pub mod telemetry;

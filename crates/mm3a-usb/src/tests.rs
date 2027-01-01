@@ -645,7 +645,7 @@ mod cli_parse_tests {
     }
 
     #[test]
-    fn defaults_are_1000ms_timeout_100ms_watch_interval_no_persist() {
+    fn defaults_are_1000ms_timeout_50ms_watch_interval_no_persist() {
         let cli = parse_cli(&["mm3a-usb", "watch"]);
         assert_eq!(cli.global.timeout_ms, 1_000);
         assert!(!cli.global.verbose);
@@ -653,7 +653,7 @@ mod cli_parse_tests {
         assert_eq!(cli.global.device, None);
         match cli.command {
             crate::cli::Command::Watch { interval_ms, line } => {
-                assert_eq!(interval_ms, 100);
+                assert_eq!(interval_ms, 50);
                 assert!(!line);
             }
             other => panic!("解析到错误命令：{other:?}"),
@@ -996,7 +996,7 @@ mod status_tests {
         assert!(stdout.contains("不是同一时刻的原子快照"));
         assert!(stdout.contains("VU：左 4660  ·  右 255  ·  综合 160"));
         assert!(stdout.contains("96 kHz（原始码 10）"));
-        assert!(stdout.contains("削波：否"));
+        assert!(stdout.contains("可能削波：否"));
         assert!(stdout.contains("主音量：12/16"));
         assert!(stdout.contains("自动休眠：关闭"));
         assert!(!stdout.contains("Some("));
@@ -1531,7 +1531,7 @@ mod watch_tests {
             assert!(line.contains("右="));
             assert!(line.contains("综合="));
             assert!(line.contains("未知采样率（原始码 7）"));
-            assert!(line.contains("削波=否"));
+            assert!(line.contains("可能削波=否"));
         }
     }
 
@@ -1991,35 +1991,50 @@ mod human_ui_tests {
     }
 
     #[test]
-    fn watch_screen_renderer_contains_dashboard_fields_and_optional_color() {
+    #[allow(clippy::too_many_lines)]
+    fn watch_screen_renderer_contains_dual_meters_colors_and_possible_clipping() {
         let telemetry = codec::decode_telemetry(&telemetry_frame(0x1234, 0x00FF, 0x00A0, 10, 0))
             .expect("测试遥测帧必须可解码");
-        let sample = WatchSample::new(3, 1_500, telemetry);
+        let sample = WatchSample::new(3, 1_500, telemetry.clone());
         let snapshot =
             codec::decode_status_snapshot(&snapshot_frame(), "").expect("测试快照帧必须可解码");
+        let mut meters = crate::meter::MeterBank::new();
+        meters.apply_sample(&telemetry);
         let screen = human::render_watch_screen(&human::WatchScreen {
             firmware_version: Some("1.2.5"),
             snapshot: Some(&snapshot),
             sample: &sample,
+            meters: &meters,
             clipping_count: 2,
-            interval_ms: 100,
-            width: 80,
+            actual_sample_hz: Some(49.8),
+            actual_frame_hz: Some(50.0),
+            interval_ms: 20,
+            width: 100,
             style: human::Style::plain(),
         });
+        let left_db = crate::meter::raw_to_dbfs(0x1234).expect("非零原始值应有 dBFS");
         for needle in [
             "MOONDROP MM3A  ·  v2-full  ·  固件 1.2.5",
             "采样率：96 kHz（原始码 10）",
-            "刷新间隔 100 ms",
             "序号 3",
             "已运行 1.5 秒",
+            "采样 49.8 Hz",
+            "刷新 50.0 Hz",
+            "刷新目标 60 Hz",
+            "轮询间隔 20 ms",
             "主音量  ████████████░░░░  12/16  ·  静音：否",
             "前置增益  ███████████████░  -1.00 dB",
-            "左声道",
-            "右声道",
+            "左声道  原始",
+            "右声道  原始",
             "综合",
             "4660 / 65535",
-            "削波：否",
-            "本次次数：2",
+            "电平",
+            "平均",
+            "平滑",
+            "峰值保持",
+            "会话峰",
+            "可能削波：否",
+            "本次可能削波次数：2（按采样统计）",
             "按 Ctrl-C 退出",
             "█",
             "░",
@@ -2029,15 +2044,21 @@ mod human_ui_tests {
                 "全屏画面缺少 `{needle}`：\n{screen}"
             );
         }
+        assert!(screen.contains(&format!("{left_db:.1} dBFS")));
         assert!(!screen.contains('\x1b'));
+        assert!(!screen.contains("V2Full"));
+        assert!(!screen.contains("Some("));
 
         let colored = human::render_watch_screen(&human::WatchScreen {
             firmware_version: None,
             snapshot: Some(&snapshot),
             sample: &sample,
+            meters: &meters,
             clipping_count: 0,
-            interval_ms: 50,
-            width: 80,
+            actual_sample_hz: Some(49.8),
+            actual_frame_hz: Some(50.0),
+            interval_ms: 20,
+            width: 100,
             style: human::Style::new(true),
         });
         assert!(colored.contains("\x1b["));
@@ -2046,20 +2067,25 @@ mod human_ui_tests {
 
         let clipped_telemetry =
             codec::decode_telemetry(&telemetry_frame(0x0100, 0xFE10, 0x0200, 0, 0))
-                .expect("削波遥测帧必须可解码");
+                .expect("可能削波遥测帧必须可解码");
         assert!(clipped_telemetry.clipping);
-        let clipped = WatchSample::new(1, 0, clipped_telemetry);
+        let clipped_sample = WatchSample::new(1, 50, clipped_telemetry.clone());
+        let mut clipped_meters = crate::meter::MeterBank::new();
+        clipped_meters.apply_sample(&clipped_telemetry);
         let screen_clipped = human::render_watch_screen(&human::WatchScreen {
             firmware_version: None,
             snapshot: None,
-            sample: &clipped,
+            sample: &clipped_sample,
+            meters: &clipped_meters,
             clipping_count: 5,
-            interval_ms: 100,
+            actual_sample_hz: Some(49.8),
+            actual_frame_hz: Some(50.0),
+            interval_ms: 20,
             width: 80,
             style: human::Style::new(true),
         });
-        assert!(screen_clipped.contains("削波：\x1b[1;31m是\x1b[0m"));
-        assert!(screen_clipped.contains("本次次数：5"));
+        assert!(screen_clipped.contains("\x1b[1;31m可能削波：右\x1b[0m"));
+        assert!(screen_clipped.contains("本次可能削波次数：5"));
         assert!(screen_clipped.contains("主音量  ░░░░░░░░░░░░░░░░  —"));
         assert!(screen_clipped.contains("前置增益  ░░░░░░░░░░░░░░░░  —"));
         assert!(screen_clipped.contains("静音：—"));
@@ -2073,12 +2099,47 @@ mod human_ui_tests {
             firmware_version: Some("1.2.5"),
             snapshot: Some(&muted_snapshot),
             sample: &sample,
+            meters: &meters,
             clipping_count: 0,
-            interval_ms: 100,
-            width: 80,
+            actual_sample_hz: Some(49.8),
+            actual_frame_hz: Some(50.0),
+            interval_ms: 20,
+            width: 100,
             style: human::Style::new(true),
         });
         assert!(muted_screen.contains("静音：\x1b[1;31m是\x1b[0m"));
+    }
+
+    #[test]
+    fn colored_raw_and_dbfs_bars_keep_original_scale_and_add_marker() {
+        let colored = human::raw_vu_bar(u16::MAX, 24, human::Style::new(true));
+        for code in ["\x1b[32m", "\x1b[33m", "\x1b[38;5;208m", "\x1b[1;31m"] {
+            assert!(colored.contains(code), "原始条缺少颜色 {code:?}");
+        }
+        let plain = human::raw_vu_bar(u16::MAX, 24, human::Style::plain());
+        assert_eq!(plain, "█".repeat(24));
+        assert!(!plain.contains('\x1b'));
+        assert_eq!(
+            human::raw_vu_bar(0, 24, human::Style::plain()),
+            "░".repeat(24)
+        );
+
+        let dbfs_plain = human::dbfs_meter_bar(-6.0, Some(-1.0), 24, human::Style::plain());
+        assert_eq!(dbfs_plain.chars().count(), 24);
+        assert!(dbfs_plain.contains('◆'));
+        assert!(dbfs_plain.contains('█'));
+        assert_eq!(
+            human::dbfs_meter_bar(
+                crate::meter::DBFS_INTERNAL_FLOOR_DB,
+                None,
+                24,
+                human::Style::plain()
+            ),
+            "░".repeat(24)
+        );
+        let dbfs_colored = human::dbfs_meter_bar(-12.0, Some(-1.0), 24, human::Style::new(true));
+        assert!(dbfs_colored.contains("\x1b[1;37m◆\x1b[0m"));
+        assert!(dbfs_colored.contains("\x1b[32m"));
     }
 
     #[test]
@@ -2115,7 +2176,7 @@ mod human_ui_tests {
         assert!(line.contains("1.23s"));
         assert!(line.contains("VU 左=4660 右=255 综合=160"));
         assert!(line.contains("96.0 kHz"));
-        assert!(line.contains("削波=否"));
+        assert!(line.contains("可能削波=否"));
         assert!(line.contains("BT=1"));
     }
 
