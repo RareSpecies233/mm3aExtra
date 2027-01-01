@@ -93,7 +93,7 @@
 - [x] `build`：调用离线构建器，生成并校验修改版镜像（支持已有三档 + v2-mini；逐字节复核）
 - [x] `verify`：静态门禁 + `--unicorn` 实际运行专用/上游仿真；skipped/fail 不被算作 pass
 - [x] OTA mock 状态机测试：正常 1,674 块、版本应答错、设备错误码、ACK 超时、错序、MTU 过小、初始断连、终块 ACK 与 ≥5 s 保连顺序（8 项）
-- [x] `flash --dry-run`：无提交（代码路径；真实 BLE dry-run 未实机运行）
+- [x] `flash --dry-run`：2027-01-01 实机 BLE 预检通过（exit 0；唯一 `MOONDROP MM3A`，GAIA/FOTA 特征齐全，GAIA F0 型号与固件 1.2.5，MTU 256 / ATT 244，1,674 块计划；`dry_run_commit_sent=false`、`transfer=null`，未发送任何 OTA 字节）
 - [x] `flash`：显式 `--yes` + TTY 输入 `FLASH` 额外确认；无 TTY 下无 `--yes` 或缺少 ack 旗标拒绝（mock/CLI 测试退出 8）
 - [ ] 刷写前确认镜像、目标设备、BLE 模式、USB 断开、稳定供电：镜像/BLE 服务/GAIA F0 型号与版本已实现；**USB 是否拔线未自动检测**，依赖交互提示或 `--ack-usb-unplugged`；供电依赖 `--ack-stable-power`
 - [x] 终块后强制保持连接 ≥5 秒（驱动实现 + mock 顺序断言）
