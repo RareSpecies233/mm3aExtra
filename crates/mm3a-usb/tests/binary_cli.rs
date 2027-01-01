@@ -40,6 +40,46 @@ fn usb_help_exits_0_without_touching_device() {
 }
 
 #[test]
+fn usb_help_without_subcommand_or_help_all_lists_every_command() {
+    for args in [&["help"][..], &["help-all"][..], &["--help-all"][..]] {
+        let output = run(USB_BIN, args);
+        assert_eq!(output.status.code(), Some(0), "args={args:?}");
+        let stdout = stdout_text(&output);
+        assert!(stderr_text(&output).is_empty(), "args={args:?}");
+        for needle in [
+            "命令：mm3a-usb info",
+            "命令：mm3a-usb status",
+            "命令：mm3a-usb watch",
+            "命令：mm3a-usb brightness get",
+            "命令：mm3a-usb brightness set",
+            "示例：",
+            "--line",
+            "--persist",
+        ] {
+            assert!(stdout.contains(needle), "args={args:?} 缺少 `{needle}`");
+        }
+    }
+}
+
+#[test]
+fn usb_help_single_command_still_works() {
+    let output = run(USB_BIN, &["help", "brightness", "set"]);
+    assert_eq!(output.status.code(), Some(0));
+    let stdout = stdout_text(&output);
+    assert!(stdout.contains("brightness set"));
+    assert!(stdout.contains("--persist"));
+    assert!(stdout.contains("示例："));
+    assert!(stderr_text(&output).is_empty());
+
+    let output = run(USB_BIN, &["--help"]);
+    assert_eq!(output.status.code(), Some(0));
+    let stdout = stdout_text(&output);
+    assert!(stdout.contains("mm3a-usb help"));
+    assert!(stdout.contains("watch --line"));
+    assert!(stdout.contains("help-all"));
+}
+
+#[test]
 fn probe_help_exits_0() {
     let output = run(PROBE_BIN, &["--help"]);
     assert_eq!(output.status.code(), Some(0));

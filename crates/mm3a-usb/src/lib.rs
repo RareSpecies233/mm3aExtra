@@ -8,6 +8,7 @@ pub mod cli;
 pub mod codec;
 pub mod commands;
 pub mod error;
+pub mod human;
 pub mod output;
 pub mod probe;
 pub mod telemetry;

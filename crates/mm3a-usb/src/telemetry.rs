@@ -1,7 +1,5 @@
 //! 遥测 JSON 输出结构与 `watch` 逐行渲染。
 
-use std::fmt::Write as _;
-
 use mm3a_protocol::StereoVuTelemetry;
 use serde::Serialize;
 
@@ -55,18 +53,7 @@ impl TelemetryOutput {
 
     #[must_use]
     pub fn human_summary(&self) -> String {
-        let rate = match self.sample_rate_hz {
-            Some(hz) => format!("sample_rate_hz={hz}"),
-            None => "sample_rate_hz=unknown".to_owned(),
-        };
-        let mut summary = format!(
-            "L={} R={} AVG={} {} sample_rate_raw={} clipping={}",
-            self.left, self.right, self.average, rate, self.sample_rate_raw, self.clipping
-        );
-        if let Some(bt_state) = self.bt_state {
-            let _ = write!(summary, " bt_state={bt_state}");
-        }
-        summary
+        crate::human::telemetry_summary(self)
     }
 }
 
@@ -89,12 +76,7 @@ impl WatchSample {
 
     #[must_use]
     pub fn to_human_line(&self) -> String {
-        format!(
-            "seq={} elapsed_ms={} {}",
-            self.seq,
-            self.elapsed_ms,
-            self.telemetry.human_summary()
-        )
+        crate::human::watch_line(self)
     }
 
     #[must_use]

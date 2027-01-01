@@ -48,6 +48,31 @@ impl ErrorKind {
             Self::SecurityRefused => EXIT_SECURITY_REFUSED,
         }
     }
+
+    /// 非 JSON 人类错误输出的下一步提示；不改变错误码或 JSON 输出。
+    #[must_use]
+    pub const fn hint(self) -> &'static str {
+        match self {
+            Self::Usage => "运行 mm3a-usb help 查看全部命令、参数与示例。",
+            Self::NotFound => {
+                "请确认设备已通过 USB 连接并处于 USB 输入模式，且未被官方 App 或其它工具占用；然后重试。"
+            }
+            Self::DeviceAmbiguous => {
+                "请用 --device <路径> 指定目标设备；可先运行 mm3a-usb info 查看设备路径。"
+            }
+            Self::Timeout => {
+                "设备未在超时时间内响应。可尝试增大 --timeout-ms，并确认设备运行 v2-mini 或兼容固件（0x26 为扩展命令）。"
+            }
+            Self::Transport => "USB 传输中断；请检查 USB 线缆与接口后重试。",
+            Self::Protocol => {
+                "设备返回了非预期数据；可加 --verbose 查看收发详情，并确认固件与连接稳定。"
+            }
+            Self::Unsupported => "当前固件不支持所请求功能；请确认已刷入 v2-mini 或兼容固件。",
+            Self::SecurityRefused => {
+                "已拒绝不安全的设备访问；请确认目标确为 MOONDROP MM3A（VID 0x35D8 / PID 0x012E）。"
+            }
+        }
+    }
 }
 
 /// 统一 CLI 错误：类别决定稳定退出码，`message` 只用于人类诊断与 JSON `error.message`。

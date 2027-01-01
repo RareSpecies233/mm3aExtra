@@ -1,0 +1,518 @@
+//! 中文人类可读渲染、终端颜色与 `watch` 全屏画面。
+//!
+//! 本模块只影响人类输出（stdout 非 JSON 模式）与 stderr 诊断；不参与任何 HID 编码/解码。
+
+use std::fmt::Write as _;
+
+use mm3a_protocol::{DeviceSnapshot, EqPreset, FirmwareTrack, InputSource, LedMode};
+
+use crate::telemetry::{TelemetryOutput, WatchSample};
+use crate::transport::DeviceInfo;
+
+/// 终端 ANSI 样式开关；非 TTY、`NO_COLOR` 或 `TERM=dumb` 时关闭。
+#[derive(Debug, Clone, Copy)]
+pub struct Style {
+    pub color: bool,
+}
+
+impl Style {
+    #[must_use]
+    pub const fn plain() -> Self {
+        Self { color: false }
+    }
+
+    #[must_use]
+    pub const fn new(color: bool) -> Self {
+        Self { color }
+    }
+
+    fn paint(self, code: &str, text: &str) -> String {
+        if self.color {
+            format!("\x1b[{code}m{text}\x1b[0m")
+        } else {
+            text.to_owned()
+        }
+    }
+
+    #[must_use]
+    pub fn title(&self, text: &str) -> String {
+        self.paint("1", text)
+    }
+
+    #[must_use]
+    pub fn accent(&self, text: &str) -> String {
+        self.paint("1;36", text)
+    }
+
+    #[must_use]
+    pub fn label(&self, text: &str) -> String {
+        self.paint("2", text)
+    }
+
+    #[must_use]
+    pub fn info(&self, text: &str) -> String {
+        self.paint("36", text)
+    }
+
+    #[must_use]
+    pub fn good(&self, text: &str) -> String {
+        self.paint("32", text)
+    }
+
+    #[must_use]
+    pub fn warning(&self, text: &str) -> String {
+        self.paint("33", text)
+    }
+
+    #[must_use]
+    pub fn bad(&self, text: &str) -> String {
+        self.paint("1;31", text)
+    }
+}
+
+/// 颜色仅在 TTY 且用户未设置 `NO_COLOR`、`TERM != dumb` 时启用。
+#[must_use]
+pub fn color_allowed() -> bool {
+    std::env::var_os("NO_COLOR").is_none()
+        && std::env::var("TERM").map_or(true, |term| term != "dumb")
+}
+
+/// 终端宽度（用于 `watch` 全屏 VU 条）；优先 `COLUMNS`，回退 80 列并限制在 40..=120。
+#[must_use]
+pub fn terminal_width() -> usize {
+    std::env::var("COLUMNS")
+        .ok()
+        .and_then(|value| value.parse::<usize>().ok())
+        .filter(|width| *width >= 40)
+        .unwrap_or(80)
+        .clamp(40, 120)
+}
+
+#[must_use]
+pub const fn yes_no(value: bool) -> &'static str {
+    if value { "是" } else { "否" }
+}
+
+#[must_use]
+pub const fn track_label(track: FirmwareTrack) -> &'static str {
+    match track {
+        FirmwareTrack::Stock125 => "原厂 1.2.5",
+        FirmwareTrack::V2Lite => "v2-lite",
+        FirmwareTrack::V2Full => "v2-full",
+        FirmwareTrack::V2Debug => "v2-debug",
+        FirmwareTrack::V2Mini => "v2-mini",
+    }
+}
+
+#[must_use]
+pub const fn source_label(source: InputSource) -> &'static str {
+    match source {
+        InputSource::Bluetooth => "蓝牙",
+        InputSource::Usb => "USB",
+        InputSource::Aux => "AUX",
+        InputSource::Optical => "光纤",
+        InputSource::Coax => "同轴",
+    }
+}
+
+#[must_use]
+pub const fn eq_label(eq: EqPreset) -> &'static str {
+    match eq {
+        EqPreset::Monitor => "监听",
+        EqPreset::Music => "音乐",
+        EqPreset::Cinema => "影院",
+        EqPreset::Game => "游戏",
+        EqPreset::HiddenFlat4 | EqPreset::HiddenFlat5 => "隐藏平直",
+        EqPreset::CustomPeq => "自定义 PEQ",
+    }
+}
+
+#[must_use]
+pub const fn led_mode_label(mode: LedMode) -> &'static str {
+    match mode {
+        LedMode::Stock => "原厂状态色（Stock）",
+        LedMode::CustomRgb => "自定义 RGB",
+        LedMode::VuRhythm => "VU 律动",
+    }
+}
+
+/// 采样率：给人类显示 kHz（保留必要小数），未知码保留并显示“未知采样率”；可选附原始码。
+#[must_use]
+pub fn format_sample_rate(hz: Option<u32>, raw: Option<u8>) -> String {
+    match hz {
+        Some(hz) => {
+            let text = if hz % 1_000 == 0 {
+                format!("{} kHz", hz / 1_000)
+            } else {
+                format!("{:.1} kHz", f64::from(hz) / 1_000.0)
+            };
+            match raw {
+                Some(raw) => format!("{text}（原始码 {raw}）"),
+                None => text,
+            }
+        }
+        None => match raw {
+            Some(raw) => format!("未知采样率（原始码 {raw}）"),
+            None => "未知采样率".to_owned(),
+        },
+    }
+}
+
+/// VU 原始量（0..65535）到固定宽度条；0 为空条，65535 为满条。
+#[must_use]
+pub fn vu_bar(value: u16, width: usize) -> String {
+    if width == 0 {
+        return String::new();
+    }
+    let filled = (usize::from(value) * width) / usize::from(u16::MAX);
+    let filled = filled.min(width);
+    format!("{}{}", "█".repeat(filled), "░".repeat(width - filled))
+}
+
+fn status_note(style: Style) -> String {
+    format!(
+        "  {}",
+        style.label("提示：快照与遥测为两次独立读取，不是同一时刻的原子快照。")
+    )
+}
+
+fn telemetry_rate(telemetry: &TelemetryOutput) -> String {
+    format_sample_rate(telemetry.sample_rate_hz, Some(telemetry.sample_rate_raw))
+}
+
+fn clipping_text(telemetry: &TelemetryOutput, style: Style) -> String {
+    if telemetry.clipping {
+        style.bad("是")
+    } else {
+        style.good("否")
+    }
+}
+
+/// `status` 的中文分组输出。
+#[must_use]
+pub fn render_status(
+    snapshot: &DeviceSnapshot,
+    telemetry: &TelemetryOutput,
+    style: Style,
+) -> String {
+    let mut lines = Vec::new();
+    lines.push(format!(
+        "设备：MOONDROP MM3A（固件类型：{}）",
+        style.accent(track_label(snapshot.track))
+    ));
+    lines.push(style.accent("状态快照（HID 0x26 page=0）"));
+    lines.push(format!(
+        "  输入源：{}  ·  主音量：{}/16  ·  静音：{}",
+        source_label(snapshot.source),
+        snapshot.master_volume,
+        yes_no(snapshot.muted)
+    ));
+    lines.push(format!(
+        "  前置增益：{:+.2} dB  ·  EQ 预设：{}  ·  左右反转：{}",
+        snapshot.pre_gain_db,
+        eq_label(snapshot.eq_preset),
+        yes_no(snapshot.lr_reverse)
+    ));
+    lines.push(format!(
+        "  指示灯：亮度 {}/255  ·  模式：{}",
+        snapshot.led.brightness,
+        led_mode_label(snapshot.led.mode)
+    ));
+    lines.push(format!(
+        "  采样率：{}  ·  LDAC：{}  ·  唤醒：{}",
+        format_sample_rate(snapshot.sample_rate_hz, None),
+        yes_no(snapshot.ldac_hires),
+        yes_no(snapshot.awake)
+    ));
+    lines.push(format!(
+        "  自动休眠：{}  ·  提示音静音：{}  ·  USB 保持：{}",
+        if snapshot.sleep.auto_sleep_enabled {
+            format!("开启（{} 秒）", snapshot.sleep.timeout_sec)
+        } else {
+            "关闭".to_owned()
+        },
+        yes_no(snapshot.prompt_tone_muted),
+        yes_no(snapshot.usb_keepalive_enabled)
+    ));
+    lines.push(format!(
+        "  启动槽：{}  ·  LED 状态：{}",
+        snapshot
+            .active_boot_slot
+            .map_or_else(|| "—".to_owned(), |slot| slot.to_string()),
+        snapshot
+            .led_state
+            .map_or_else(|| "—".to_owned(), |state| state.to_string())
+    ));
+    lines.push(String::new());
+    lines.push(style.accent("实时遥测（HID 0x26 page=1）"));
+    lines.push(format!(
+        "  VU：左 {}  ·  右 {}  ·  综合 {}  ·  削波：{}",
+        telemetry.left,
+        telemetry.right,
+        telemetry.average,
+        clipping_text(telemetry, style)
+    ));
+    lines.push(format!(
+        "  采样率：{}  ·  BT 状态：{}",
+        telemetry_rate(telemetry),
+        telemetry
+            .bt_state
+            .map_or_else(|| "—".to_owned(), |state| state.to_string())
+    ));
+    lines.push(status_note(style));
+    lines.join("\n")
+}
+
+/// `watch` 逐行人类输出（不含 ANSI；适合管道与日志）。
+#[must_use]
+pub fn watch_line(sample: &WatchSample) -> String {
+    let telemetry = &sample.telemetry;
+    let mut line = format!(
+        "#{:04}  {:>6.2}s  VU 左={} 右={} 综合={}  {}  削波={}",
+        sample.seq,
+        f64::from(u32::try_from(sample.elapsed_ms).unwrap_or(u32::MAX)) / 1_000.0,
+        telemetry.left,
+        telemetry.right,
+        telemetry.average,
+        match telemetry.sample_rate_hz {
+            Some(hz) => format!("{:.1} kHz", f64::from(hz) / 1_000.0),
+            None => format!("未知采样率（原始码 {}）", telemetry.sample_rate_raw),
+        },
+        yes_no(telemetry.clipping)
+    );
+    if let Some(bt_state) = telemetry.bt_state {
+        let _ = write!(line, "  BT={bt_state}");
+    }
+    line
+}
+
+/// `watch --line` / `status` 调试用的单行遥测摘要（保持全部原始数值）。
+#[must_use]
+pub fn telemetry_summary(telemetry: &TelemetryOutput) -> String {
+    let mut summary = format!(
+        "VU 左={} 右={} 综合={}  {}  削波={}",
+        telemetry.left,
+        telemetry.right,
+        telemetry.average,
+        telemetry_rate(telemetry),
+        yes_no(telemetry.clipping)
+    );
+    if let Some(bt_state) = telemetry.bt_state {
+        let _ = write!(summary, "  BT={bt_state}");
+    }
+    summary
+}
+
+/// `watch` 全屏画面（TTY 默认）；调用方负责清屏/备用屏幕切换。
+#[must_use]
+pub fn render_watch_screen(
+    profile: Option<&str>,
+    firmware_version: Option<&str>,
+    sample: &WatchSample,
+    interval_ms: u64,
+    width: usize,
+    style: Style,
+) -> String {
+    let width = width.clamp(40, 120);
+    let bar_width = width.saturating_sub(30).clamp(12, 48);
+    let telemetry = &sample.telemetry;
+    let mut lines = Vec::new();
+    let profile_text = profile.unwrap_or("未知固件");
+    let firmware_text =
+        firmware_version.map_or_else(String::new, |version| format!("  ·  固件 {version}"));
+    lines.push(style.title(&format!("MOONDROP MM3A  ·  {profile_text}{firmware_text}")));
+    lines.push(format!(
+        "{}  ·  刷新间隔 {} ms  ·  序号 {}  ·  已运行 {:.1} 秒",
+        style.label(&format!(
+            "采样率：{}",
+            format_sample_rate(telemetry.sample_rate_hz, Some(telemetry.sample_rate_raw))
+        )),
+        interval_ms,
+        sample.seq,
+        f64::from(u32::try_from(sample.elapsed_ms).unwrap_or(u32::MAX)) / 1_000.0
+    ));
+    lines.push(String::new());
+    for (label, value) in [
+        ("左声道", telemetry.left),
+        ("右声道", telemetry.right),
+        ("综合  ", telemetry.average),
+    ] {
+        lines.push(format!(
+            "{label}  {}  {:>5} / 65535",
+            if style.color {
+                style.info(&vu_bar(value, bar_width))
+            } else {
+                vu_bar(value, bar_width)
+            },
+            value
+        ));
+    }
+    lines.push(String::new());
+    lines.push(format!(
+        "削波：{}  ·  BT 状态：{}",
+        clipping_text(telemetry, style),
+        telemetry
+            .bt_state
+            .map_or_else(|| "—".to_owned(), |state| state.to_string())
+    ));
+    lines.push(style.label("按 Ctrl-C 退出"));
+    let mut out = lines.join("\n");
+    out.push('\n');
+    out
+}
+
+/// `info` 的中文输出；`target` 为唯一选定设备时显示摘要，否则列出全部候选。
+#[must_use]
+#[allow(clippy::too_many_lines)]
+pub fn render_info(
+    devices: &[DeviceInfo],
+    target: Option<&DeviceInfo>,
+    firmware_version: Option<&str>,
+    style: Style,
+    verbose: bool,
+) -> String {
+    let mut lines = Vec::new();
+    if let Some(selected) = target {
+        let serial = selected.serial_number.as_deref().unwrap_or("未知");
+        lines.push(style.title(&format!(
+            "设备：{}",
+            selected.product.as_deref().unwrap_or("MOONDROP MM3A")
+        )));
+        lines.push(format!("  序列号：{serial}"));
+        lines.push(format!("  路径：{}", selected.path));
+        let has_vendor = devices.iter().any(|device| {
+            device.path == selected.path && device.is_mm3a() && device.is_vendor_collection()
+        });
+        if has_vendor {
+            lines.push(format!(
+                "  厂商 HID 接口：{}",
+                style.good("可用（usage page 0x008C）")
+            ));
+        } else {
+            lines.push(format!(
+                "  厂商 HID 接口：{}",
+                style.bad("不可用（未找到 usage page 0x008C）")
+            ));
+        }
+        lines.push(format!(
+            "  固件版本：{}",
+            firmware_version.unwrap_or("未查询")
+        ));
+        let interfaces = devices
+            .iter()
+            .filter(|device| device.path == selected.path)
+            .count();
+        if interfaces > 1 && !verbose {
+            lines.push(format!(
+                "  （该设备共 {interfaces} 个 HID 接口；使用 --verbose 查看全部）"
+            ));
+        }
+    } else {
+        let mut paths: Vec<&str> = Vec::new();
+        for device in devices {
+            if !paths.contains(&device.path.as_str()) {
+                paths.push(device.path.as_str());
+            }
+        }
+        lines.push(style.title(&format!(
+            "找到 {} 个 MM3A 设备路径（{} 个 HID 接口）：",
+            paths.len(),
+            devices.len()
+        )));
+        for (index, path) in paths.iter().enumerate() {
+            let first = devices
+                .iter()
+                .find(|device| device.path == *path)
+                .expect("path came from devices");
+            let vendor = devices.iter().any(|device| {
+                device.path == *path && device.is_mm3a() && device.is_vendor_collection()
+            });
+            lines.push(format!(
+                "  {}) {}  ·  序列号 {}  ·  厂商接口 {}",
+                index + 1,
+                first.product.as_deref().unwrap_or("MOONDROP MM3A"),
+                first.serial_number.as_deref().unwrap_or("未知"),
+                if vendor { "可用" } else { "不可用" }
+            ));
+            lines.push(format!("     路径：{path}"));
+        }
+        lines.push(
+            "  固件版本：未查询（存在多个候选设备；请用 --device <路径> 指定后重试）".to_owned(),
+        );
+    }
+    if verbose {
+        lines.push(String::new());
+        lines.push(style.accent("全部 HID 接口（--verbose）"));
+        for device in devices {
+            lines.push(format!(
+                "  路径 {}：VID 0x{:04X} / PID 0x{:04X}  ·  接口 {}  ·  usage page 0x{:04X} / usage 0x{:04X}  ·  厂商集合 {}",
+                device.path,
+                device.vendor_id,
+                device.product_id,
+                device.interface_number,
+                device.usage_page,
+                device.usage,
+                if device.is_mm3a() && device.is_vendor_collection() {
+                    "是"
+                } else {
+                    "否"
+                }
+            ));
+            lines.push(format!(
+                "    序列号 {}  ·  厂商 {}  ·  产品 {}  ·  release 0x{:04X}",
+                device.serial_number.as_deref().unwrap_or("未知"),
+                device.manufacturer.as_deref().unwrap_or("未知"),
+                device.product.as_deref().unwrap_or("未知"),
+                device.release_number
+            ));
+        }
+        lines.push(
+            "  扩展能力字段：未探测、未验证（CLI 不根据版本字符串或枚举信息猜测固件功能支持）"
+                .to_owned(),
+        );
+    }
+    lines.join("\n")
+}
+
+#[must_use]
+pub fn render_brightness_get(
+    brightness: u8,
+    mode: LedMode,
+    rgb: [u8; 3],
+    style: Style,
+    verbose: bool,
+) -> String {
+    let mut text = format!(
+        "当前亮度：{brightness}/255  ·  模式：{}",
+        led_mode_label(mode)
+    );
+    if verbose {
+        let _ = write!(text, "  ·  RGB：{}, {}, {}", rgb[0], rgb[1], rgb[2]);
+    }
+    let _ = style;
+    text
+}
+
+#[must_use]
+pub fn render_brightness_set(
+    brightness: u8,
+    persist: bool,
+    mode: LedMode,
+    rgb: [u8; 3],
+    style: Style,
+    verbose: bool,
+) -> String {
+    let scope = if persist {
+        style.good("已写入 Flash（持久化，重启后保留）")
+    } else {
+        "仅本次生效（未写入 Flash）".to_owned()
+    };
+    let mut text = format!(
+        "已将亮度设为 {brightness}/255\n生效范围：{scope}\n回读确认：{brightness}/255  ·  模式：{}",
+        led_mode_label(mode)
+    );
+    if verbose {
+        let _ = write!(text, "  ·  RGB：{}, {}, {}", rgb[0], rgb[1], rgb[2]);
+    }
+    text
+}

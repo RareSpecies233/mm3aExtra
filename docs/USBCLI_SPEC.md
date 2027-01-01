@@ -1,6 +1,6 @@
 # mm3a-usb 日常 CLI 规格
 
-> 状态（2027-01-01）：已按本规格实现（`crates/mm3a-usb`，94 项离线 mock 测试通过）；**尚无实机验证，Gate 0 未运行**。实现与规格的差异/限制见 `HANDOFF.md` §4。
+> 状态（2027-01-01）：已按本规格实现并完成人类可用性优化（`crates/mm3a-usb`，95 项库测试 + 12 项二进制测试通过；v2-mini 实机 `info`/`status`/`brightness get` 只读验证通过）。实现与规格的差异/限制见 `HANDOFF.md` §4。
 > 目标：在已安装 `v2-mini`（或兼容的新固件）的 MM3A 上，用 USB HID 读写少量状态与灯光。
 
 ## 1. 职责
@@ -39,7 +39,7 @@ CLI 不应自行猜测固件是否支持某个扩展；通过读取/回包或固
 ```text
 mm3a-usb info
 mm3a-usb status [--json]
-mm3a-usb watch [--json] [--interval-ms 100]
+mm3a-usb watch [--json] [--interval-ms 100] [--line]
 mm3a-usb brightness get [--json]
 mm3a-usb brightness set <0..255> [--persist] [--json]
 ```
@@ -56,7 +56,7 @@ mm3a-usb brightness set <0..255> [--persist] [--json]
 
 - `info`：列设备路径、VID/PID、固件版本字符串、协议/能力信息，不做写操作。
 - `status`：读取 `0x26 page=0` 和 `page=1`，分别输出 `snapshot` 与 `telemetry`；不得把两次读到的字段伪称为同一时刻的整体原子快照。
-- `watch`：默认每 100 ms 读取 `0x26 page=1` 或 `0x3B`；JSON 模式逐行输出 JSON（JSON Lines）。间隔范围 20..1000 ms。
+- `watch`：默认每 100 ms 读取 `0x26 page=1`；TTY 下默认全屏刷新（Ctrl-C 恢复终端后退出），`--line` 强制逐行人类输出，非 TTY 自动逐行；`--json` 始终逐行输出 JSON Lines（无 ANSI）。间隔范围 20..1000 ms。
 - `brightness get`：读当前亮度。
 - `brightness set`：即时改亮度；只有 `--persist` 才写 NVRAM。
 
@@ -134,3 +134,11 @@ Gate 0 未通过前，`watch`/`status` 的完成只能算 mock 验证，不能�
 - `reference/mm3a-studio/crates/mm3a-transport/src/native_hid.rs`
 - `reference/mm3a-studio/firmware/patches/src/module_b_hid.S`
 - `reference/mm3a-studio/firmware/patches/src/module_v21_ext.S`
+
+## 11. 人类可用性（2027-01-01 实现）
+
+- **帮助**：`mm3a-usb help`、`mm3a-usb help-all`、`mm3a-usb --help-all` 一次输出总览与全部命令（`info`/`status`/`watch`/`brightness get`/`brightness set`/`help-all`）的用法、参数、示例与注意事项；`mm3a-usb help <路径>` 显示单个命令帮助。帮助由 clap 定义递归生成，顶层 `--help` 保持简洁并提示查看全部帮助。
+- **中文人类输出**：`info` 默认只显示选中设备关键信息（`--verbose` 展开全部接口/原始字段）；`status` 分组显示中文状态快照与遥测，枚举转可读名称，缺失字段显示“—”；`brightness get/set` 显示中文结果并说明是否持久化、是否回读确认；非 JSON 错误为中文 `错误：` + `提示：` 下一步建议。人类输出不出现 `Some(...)` 或 Rust 调试枚举名。
+- **颜色**：仅 stdout 为 TTY 且未设置 `NO_COLOR`、`TERM != dumb` 时启用少量 ANSI 样式；非 TTY、`--json`、`--line` 均不输出 ANSI。JSON 字段、单行格式与退出码不变。
+- **`watch` 模式**：TTY 人类模式默认全屏：备用屏幕缓冲区 + 隐藏光标，顶部显示设备/固件/profile、采样率、刷新间隔、序号、运行时间；中部以水平条和原始数值显示左/右/综合 VU；显示削波（红/绿）、BT 状态与 Ctrl-C 提示。退出（Ctrl-C、读取错误、超时）时通过作用域守卫恢复光标并离开备用屏幕。`--line` 输出无 ANSI 的逐行样本（如 `#0001  0.00s  VU 左=1234 右=1100 综合=800  96.0 kHz  削波=否  BT=0`）。全屏启动时仅额外只读一次 `0x26 page=0` 与 `0x0C` 用于抬头，不改变周期轮询命令；`--json`/逐行模式不发送额外请求。
+- **行为不变**：白名单帧、HID 命令、读写顺序与退出码不变；所有新增展示逻辑均在人类输出层。

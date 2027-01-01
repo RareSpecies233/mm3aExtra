@@ -1,6 +1,8 @@
 //! 所有 CLI 命令的纯逻辑实现；只通过 `DeviceBackend` / `HidTransport` 接触传输层。
 
 use std::io::Write;
+use std::sync::Arc;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::thread;
 use std::time::{Duration, Instant};
 
@@ -11,7 +13,8 @@ use crate::allowlist::{self, SnapshotPage};
 use crate::cli::{BrightnessCommand, Cli, Command};
 use crate::codec;
 use crate::error::CliError;
-use crate::output::{Runtime, SCHEMA_VERSION, emit_error, write_json_line, write_line};
+use crate::human::{self, Style};
+use crate::output::{Runtime, SCHEMA_VERSION, emit_error_with_style, write_json_line, write_line};
 use crate::telemetry::{TelemetryOutput, WatchSample};
 use crate::transport::{DeviceBackend, DeviceInfo, HidTransport, select_device};
 use crate::util::hex_encode;
@@ -124,14 +127,6 @@ struct BrightnessSetOutput {
     mode: LedMode,
     rgb: [u8; 3],
     verified: bool,
-}
-
-const fn led_mode_name(mode: LedMode) -> &'static str {
-    match mode {
-        LedMode::Stock => "stock",
-        LedMode::CustomRgb => "custom_rgb",
-        LedMode::VuRhythm => "vu_rhythm",
-    }
 }
 
 fn request_read(
@@ -255,40 +250,14 @@ fn run_info(
         return write_json_line(runtime.out, &output);
     }
 
-    let mut lines = Vec::new();
-    lines.push(format!(
-        "MM3A HID devices (VID 0x35D8 / PID 0x012E): {} found",
-        devices.len()
-    ));
-    for device in &devices {
-        lines.push(format!("  path: {}", device.path));
-        lines.push(format!(
-            "    vid=0x{:04X} pid=0x{:04X} interface={} usage_page=0x{:04X} usage=0x{:04X} vendor_collection={}",
-            device.vendor_id,
-            device.product_id,
-            device.interface_number,
-            device.usage_page,
-            device.usage,
-            device.is_mm3a() && device.is_vendor_collection()
-        ));
-        lines.push(format!(
-            "    serial={} manufacturer={} product={}",
-            device.serial_number.as_deref().unwrap_or("unknown"),
-            device.manufacturer.as_deref().unwrap_or("unknown"),
-            device.product.as_deref().unwrap_or("unknown")
-        ));
-    }
-    match &output.firmware_version {
-        Some(version) => lines.push(format!("firmware version: {version}")),
-        None => lines.push(
-            "firmware version: unknown (not queried; use --device <path> when multiple vendor collections exist)"
-                .to_owned(),
-        ),
-    }
-    lines.push(format!(
-        "capabilities: unknown (verified=false; {CAPABILITIES_NOTE})"
-    ));
-    write_line(runtime.out, &lines.join("\n"))
+    let human = human::render_info(
+        &devices,
+        target.as_ref(),
+        output.firmware_version.as_deref(),
+        runtime.style,
+        runtime.verbose,
+    );
+    write_line(runtime.out, &human)
 }
 
 fn run_status(
@@ -333,43 +302,8 @@ fn run_status(
         return write_json_line(runtime.out, &output);
     }
 
-    let mut lines = Vec::new();
-    lines.push(
-        "snapshot (HID 0x26 page=0, separate HID request; firmware_version not queried here):"
-            .to_owned(),
-    );
-    lines.push(format!(
-        "  track={:?} source={:?} master_volume={} muted={} eq_preset={:?} pre_gain_db={:.2}",
-        snapshot.track,
-        snapshot.source,
-        snapshot.master_volume,
-        snapshot.muted,
-        snapshot.eq_preset,
-        snapshot.pre_gain_db
-    ));
-    lines.push(format!(
-        "  led: mode={:?} brightness={} rgb=({},{},{}) led_state={:?}",
-        snapshot.led.mode,
-        snapshot.led.brightness,
-        snapshot.led.r,
-        snapshot.led.g,
-        snapshot.led.b,
-        snapshot.led_state
-    ));
-    lines.push(format!(
-        "  sample_rate_hz={:?} ldac_hires={} awake={} active_boot_slot={:?} sleep_timeout_sec={}",
-        snapshot.sample_rate_hz,
-        snapshot.ldac_hires,
-        snapshot.awake,
-        snapshot.active_boot_slot,
-        snapshot.sleep.timeout_sec
-    ));
-    lines.push("telemetry (HID 0x26 page=1, separate HID request):".to_owned());
-    lines.push(format!("  {}", telemetry.human_summary()));
-    lines.push(format!(
-        "note: {ATOMIC_NOTE}; snapshot and telemetry are NOT atomic."
-    ));
-    write_line(runtime.out, &lines.join("\n"))
+    let text = human::render_status(&snapshot, &telemetry, runtime.style);
+    write_line(runtime.out, &text)
 }
 
 fn run_brightness_get(
@@ -398,17 +332,14 @@ fn run_brightness_get(
     if cli.global.json {
         return write_json_line(runtime.out, &output);
     }
-    write_line(
-        runtime.out,
-        &format!(
-            "brightness: {} mode: {} rgb: [{}, {}, {}]",
-            config.brightness,
-            led_mode_name(config.mode),
-            config.r,
-            config.g,
-            config.b
-        ),
-    )
+    let text = human::render_brightness_get(
+        config.brightness,
+        config.mode,
+        [config.r, config.g, config.b],
+        runtime.style,
+        runtime.verbose,
+    );
+    write_line(runtime.out, &text)
 }
 
 fn run_brightness_set(
@@ -461,17 +392,15 @@ fn run_brightness_set(
     if cli.global.json {
         return write_json_line(runtime.out, &output);
     }
-    write_line(
-        runtime.out,
-        &format!(
-            "brightness set to {brightness} (stock subset, persist={persist}); readback verified: brightness={} mode={} rgb=[{}, {}, {}]",
-            readback.brightness,
-            led_mode_name(readback.mode),
-            readback.r,
-            readback.g,
-            readback.b
-        ),
-    )
+    let text = human::render_brightness_set(
+        brightness,
+        persist,
+        readback.mode,
+        [readback.r, readback.g, readback.b],
+        runtime.style,
+        runtime.verbose,
+    );
+    write_line(runtime.out, &text)
 }
 
 pub fn validate_interval_ms(interval_ms: u64) -> Result<(), CliError> {
@@ -484,15 +413,50 @@ pub fn validate_interval_ms(interval_ms: u64) -> Result<(), CliError> {
     }
 }
 
+fn sleep_interruptible(ms: u64, stop: Option<&AtomicBool>) {
+    let mut remaining = ms;
+    while remaining > 0 {
+        if stop.is_some_and(|flag| flag.load(Ordering::SeqCst)) {
+            break;
+        }
+        let chunk = remaining.min(20);
+        thread::sleep(Duration::from_millis(chunk));
+        remaining -= chunk;
+    }
+}
+
 /// 固定策略：`watch` 始终轮询 `HID 0x26 page=1`，不使用也不混用 `0x3B`。
 ///
-/// `max_samples = None` 时为生产模式（无限循环直到进程被 SIGINT/终止或单次请求失败）；
+/// `max_samples = None` 时为生产模式（无限循环直到 Ctrl-C 或单次请求失败）；
 /// 测试注入 `Some(3)` 可有限次采样。单次请求超时/协议错误立即返回错误，不重试、不积压历史。
 pub fn watch_loop(
     transport: &mut dyn HidTransport,
     timeout_ms: u64,
     interval_ms: u64,
     max_samples: Option<u64>,
+    verbose: bool,
+    err: &mut dyn Write,
+    on_sample: impl FnMut(WatchSample) -> Result<(), CliError>,
+) -> Result<(), CliError> {
+    watch_loop_inner(
+        transport,
+        timeout_ms,
+        interval_ms,
+        max_samples,
+        None,
+        verbose,
+        err,
+        on_sample,
+    )
+}
+
+#[allow(clippy::too_many_arguments)]
+fn watch_loop_inner(
+    transport: &mut dyn HidTransport,
+    timeout_ms: u64,
+    interval_ms: u64,
+    max_samples: Option<u64>,
+    stop: Option<&AtomicBool>,
     verbose: bool,
     err: &mut dyn Write,
     mut on_sample: impl FnMut(WatchSample) -> Result<(), CliError>,
@@ -505,11 +469,20 @@ pub fn watch_loop(
         if max_samples.is_some_and(|limit| seq >= limit) {
             break;
         }
+        if stop.is_some_and(|flag| flag.load(Ordering::SeqCst)) {
+            break;
+        }
         if seq > 0 {
-            thread::sleep(Duration::from_millis(interval_ms));
+            sleep_interruptible(interval_ms, stop);
+            if stop.is_some_and(|flag| flag.load(Ordering::SeqCst)) {
+                break;
+            }
         }
         let response = request_read(transport, &frame, timeout_ms, verbose, err)?;
         let telemetry = codec::decode_telemetry(&response)?;
+        if stop.is_some_and(|flag| flag.load(Ordering::SeqCst)) {
+            break;
+        }
         seq += 1;
         let elapsed_ms = u64::try_from(start.elapsed().as_millis()).unwrap_or(u64::MAX);
         on_sample(WatchSample::new(seq, elapsed_ms, telemetry))?;
@@ -517,33 +490,160 @@ pub fn watch_loop(
     Ok(())
 }
 
+const ENTER_FULLSCREEN: &[u8] = b"\x1b[?1049h\x1b[?25l";
+const LEAVE_FULLSCREEN: &[u8] = b"\x1b[?25h\x1b[?1049l";
+const CLEAR_HOME: &str = "\x1b[H\x1b[2J";
+
+/// 备用屏幕 + 隐藏光标的作用域守卫：正常返回、错误返回或 panic 展开都会恢复终端。
+struct FullscreenTerminal<'a> {
+    out: &'a mut dyn Write,
+    active: bool,
+}
+
+impl<'a> FullscreenTerminal<'a> {
+    fn enter(out: &'a mut dyn Write) -> Result<Self, CliError> {
+        out.write_all(ENTER_FULLSCREEN)
+            .and_then(|()| out.flush())
+            .map_err(|error| CliError::transport(format!("无法进入全屏终端模式：{error}")))?;
+        Ok(Self { out, active: true })
+    }
+
+    fn leave(&mut self) -> Result<(), CliError> {
+        if self.active {
+            self.active = false;
+            self.out
+                .write_all(LEAVE_FULLSCREEN)
+                .and_then(|()| self.out.flush())
+                .map_err(|error| CliError::transport(format!("恢复终端失败：{error}")))?;
+        }
+        Ok(())
+    }
+}
+
+impl Drop for FullscreenTerminal<'_> {
+    fn drop(&mut self) {
+        if self.active {
+            let _ = self.out.write_all(LEAVE_FULLSCREEN);
+            let _ = self.out.flush();
+        }
+    }
+}
+
+/// 全屏模式抬头信息（只读、尽力而为）：profile 来自 page=0 快照，固件版本来自 `0x0C`。
+fn read_watch_header(
+    transport: &mut dyn HidTransport,
+    timeout_ms: u64,
+    verbose: bool,
+    err: &mut dyn Write,
+) -> (Option<String>, Option<String>) {
+    let mut profile = None;
+    let mut firmware_version = None;
+    if let Ok(frame) = allowlist::status_snapshot_read(SnapshotPage::Status)
+        && let Ok(response) = request_read(transport, &frame, timeout_ms, verbose, err)
+        && let Ok(snapshot) = codec::decode_status_snapshot(&response, "")
+    {
+        profile = Some(human::track_label(snapshot.track).to_owned());
+    }
+    if let Ok(frame) = allowlist::firmware_version_read()
+        && let Ok(response) = request_read(transport, &frame, timeout_ms, verbose, err)
+        && let Ok(version) = codec::decode_firmware_version(&response)
+    {
+        firmware_version = Some(version);
+    }
+    (profile, firmware_version)
+}
+
 fn run_watch(
     cli: &Cli,
     backend: &mut dyn DeviceBackend,
     runtime: &mut Runtime<'_>,
 ) -> Result<(), CliError> {
-    let Command::Watch { interval_ms } = &cli.command else {
+    let Command::Watch { interval_ms, line } = &cli.command else {
         return Err(CliError::usage("内部错误：不是 watch 命令"));
     };
-    validate_interval_ms(*interval_ms)?;
+    let interval_ms = *interval_ms;
+    validate_interval_ms(interval_ms)?;
     let mut transport = open_selected(cli, backend, runtime)?;
     let json = cli.global.json;
-    let Runtime { out, err, verbose } = runtime;
-    let verbose = *verbose;
+    let is_tty = runtime.is_tty;
+    let verbose = runtime.verbose;
+    let style = runtime.style;
+    let timeout_ms = cli.global.timeout_ms;
+    let want_fullscreen = is_tty && !json && !*line;
+
+    let interrupted: Option<Arc<AtomicBool>> = if want_fullscreen {
+        let flag = Arc::new(AtomicBool::new(false));
+        let handler_flag = Arc::clone(&flag);
+        match ctrlc::set_handler(move || {
+            handler_flag.store(true, Ordering::SeqCst);
+        }) {
+            Ok(()) => Some(flag),
+            Err(error) => {
+                let _ = writeln!(
+                    &mut *runtime.err,
+                    "提示：无法启用全屏中断处理（{error}），已切换为逐行模式。"
+                );
+                None
+            }
+        }
+    } else {
+        None
+    };
+
+    if let Some(flag) = interrupted {
+        let (profile, firmware_version) =
+            read_watch_header(transport.as_mut(), timeout_ms, verbose, &mut *runtime.err);
+        let out = &mut *runtime.out;
+        let err = &mut *runtime.err;
+        let mut terminal = FullscreenTerminal::enter(out)?;
+        let width = human::terminal_width();
+        let result = watch_loop_inner(
+            transport.as_mut(),
+            timeout_ms,
+            interval_ms,
+            None,
+            Some(&flag),
+            verbose,
+            err,
+            |sample| {
+                let screen = human::render_watch_screen(
+                    profile.as_deref(),
+                    firmware_version.as_deref(),
+                    &sample,
+                    interval_ms,
+                    width,
+                    style,
+                );
+                terminal
+                    .out
+                    .write_all(CLEAR_HOME.as_bytes())
+                    .and_then(|()| terminal.out.write_all(screen.as_bytes()))
+                    .and_then(|()| terminal.out.flush())
+                    .map_err(|error| CliError::transport(format!("写入终端失败：{error}")))
+            },
+        );
+        let leave_result = terminal.leave();
+        result?;
+        leave_result?;
+        return Ok(());
+    }
+
+    let out = &mut *runtime.out;
+    let err = &mut *runtime.err;
     watch_loop(
         transport.as_mut(),
-        cli.global.timeout_ms,
-        *interval_ms,
+        timeout_ms,
+        interval_ms,
         None,
         verbose,
-        *err,
+        err,
         |sample| {
             let line = if json {
                 sample.to_json_line()?
             } else {
                 sample.to_human_line()
             };
-            write_line(*out, &line)
+            write_line(out, &line)
         },
     )
 }
@@ -557,6 +657,8 @@ pub fn run_command(
         Command::Info => run_info(cli, backend, runtime),
         Command::Status => run_status(cli, backend, runtime),
         Command::Watch { .. } => run_watch(cli, backend, runtime),
+        Command::HelpAll => crate::cli::print_all_help(&mut *runtime.out)
+            .map_err(|error| CliError::transport(format!("写入帮助输出失败：{error}"))),
         Command::Brightness(BrightnessCommand::Get) => run_brightness_get(cli, backend, runtime),
         Command::Brightness(BrightnessCommand::Set {
             brightness,
@@ -572,16 +674,62 @@ pub fn execute_with_backend(
     stdout: &mut dyn Write,
     stderr: &mut dyn Write,
 ) -> i32 {
+    execute_with_backend_with_terminal(cli, backend, stdout, stderr, false, false)
+}
+
+/// 与 `execute_with_backend` 相同的命令/退出码逻辑，额外传入终端状态与颜色开关。
+/// 非 TTY 或 `color=false` 时行为与 `execute_with_backend` 完全一致。
+pub fn execute_with_backend_with_terminal(
+    cli: &Cli,
+    backend: &mut dyn DeviceBackend,
+    stdout: &mut dyn Write,
+    stderr: &mut dyn Write,
+    is_tty: bool,
+    color: bool,
+) -> i32 {
     let command = cli.command.name();
+    let style = Style::new(color && is_tty && !cli.global.json);
     let result = {
-        let mut runtime = Runtime::new(stdout, stderr, cli.global.verbose);
+        let mut runtime = Runtime::with_terminal(stdout, stderr, cli.global.verbose, style, is_tty);
         run_command(cli, backend, &mut runtime)
     };
     match result {
         Ok(()) => 0,
         Err(error) => {
-            emit_error(cli.global.json, command, &error, stdout, stderr);
+            emit_error_with_style(cli.global.json, style, command, &error, stdout, stderr);
             error.exit_code()
         }
+    }
+}
+
+#[cfg(test)]
+mod terminal_guard_tests {
+    use super::*;
+
+    #[test]
+    fn fullscreen_terminal_enters_and_restores_on_drop() {
+        let mut buffer = Vec::new();
+        {
+            let _terminal = FullscreenTerminal::enter(&mut buffer).expect("enter");
+        }
+        let text = String::from_utf8(buffer).expect("UTF-8");
+        assert!(text.starts_with("\x1b[?1049h\x1b[?25l"));
+        assert!(text.ends_with("\x1b[?25h\x1b[?1049l"));
+    }
+
+    #[test]
+    fn fullscreen_terminal_leave_is_idempotent() {
+        let mut buffer = Vec::new();
+        {
+            let mut terminal = FullscreenTerminal::enter(&mut buffer).expect("enter");
+            terminal.leave().expect("leave");
+            terminal.leave().expect("leave again");
+        }
+        let text = String::from_utf8(buffer).expect("UTF-8");
+        assert_eq!(
+            text.matches("\x1b[?25h\x1b[?1049l").count(),
+            1,
+            "重复 leave 不得重复写恢复序列"
+        );
     }
 }

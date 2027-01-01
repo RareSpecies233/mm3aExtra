@@ -73,18 +73,19 @@
 
 完成标准：可复查的验证日志与退出码；未把 skipped 记为 pass。——离线部分已达成。
 
-## M6 — `mm3a-usb` 日常 CLI（离线完成；实机未验证）
+## M6 — `mm3a-usb` 日常 CLI（离线完成；只读实机验证通过；写入未运行）
 
 - [x] `info`
 - [x] `status [--json]`
-- [x] `watch [--json] [--interval-ms]`
+- [x] `watch [--json] [--interval-ms] [--line]`
 - [x] `brightness get`
 - [x] `brightness set <0..255> [--persist]`
 - [x] 统一超时、退出码、错误模型（1..6）
-- [x] mock HID 单元测试（94 项通过；含固定 64 B 帧向量、回读、超时/错包/错误 JSON）
+- [x] mock HID 单元测试（107 项通过：95 库 + 12 二进制；含固定 64 B 帧向量、回读、超时/错包/错误 JSON）
 - [x] 只允许 `0x25` 亮度子集、`0x26` 只读；可选 `0x3B` 未实现
 - [x] 不包含 OTA、raw 写、清配对、关机、音量
-- [x] 2027-01-01 `v2-mini` 实机只读验证：`mm3a-usb info`、`mm3a-hid-probe`、`status --json`、`brightness get --json` 全部 exit 0；`status` 识别 `V2Mini`、亮度 255、自动休眠关闭、采样率 96 kHz（`watch` 未单独运行）
+- [x] 2027-01-01 `v2-mini` 实机只读验证：`mm3a-usb info`、`mm3a-hid-probe`、`status --json`、`brightness get --json` 全部 exit 0；`status` 识别 `V2Mini`、自动休眠关闭、采样率 96 kHz；`watch` 全屏与 `--line` 经伪终端只读实测（Ctrl-C 恢复终端退出 0；逐行 7 样本无 ANSI）
+- [x] 人类可用性优化（2027-01-01）：`help`/`help-all`/`--help-all` 一次看全；中文人类输出与错误提示；TTY 少量颜色（非 TTY/`NO_COLOR`/`--json`/`--line` 无 ANSI）；`watch` TTY 默认全屏刷新（备用屏幕+VU 条+终端恢复守卫），`--line`/非 TTY 逐行；`--json` 字段、退出码、HID 行为不变；clippy 0 警告；Release 已重编
 
 完成标准：离线 mock 全绿；Gate 0 通过后才在实机做只读验证；写入测试单独授权。——只读部分已达成；写入测试未运行。
 

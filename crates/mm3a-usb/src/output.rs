@@ -6,6 +6,7 @@ use std::io::Write;
 use serde::Serialize;
 
 use crate::error::{CliError, EXIT_USAGE};
+use crate::human::Style;
 
 pub const SCHEMA_VERSION: u8 = 1;
 
@@ -13,11 +14,35 @@ pub struct Runtime<'a> {
     pub out: &'a mut dyn Write,
     pub err: &'a mut dyn Write,
     pub verbose: bool,
+    pub style: Style,
+    pub is_tty: bool,
 }
 
 impl<'a> Runtime<'a> {
     pub fn new(out: &'a mut dyn Write, err: &'a mut dyn Write, verbose: bool) -> Self {
-        Self { out, err, verbose }
+        Self {
+            out,
+            err,
+            verbose,
+            style: Style::plain(),
+            is_tty: false,
+        }
+    }
+
+    pub fn with_terminal(
+        out: &'a mut dyn Write,
+        err: &'a mut dyn Write,
+        verbose: bool,
+        style: Style,
+        is_tty: bool,
+    ) -> Self {
+        Self {
+            out,
+            err,
+            verbose,
+            style,
+            is_tty,
+        }
     }
 }
 
@@ -58,6 +83,18 @@ pub fn emit_error(
     stdout: &mut dyn Write,
     stderr: &mut dyn Write,
 ) -> i32 {
+    emit_error_with_style(json_mode, Style::plain(), command, error, stdout, stderr)
+}
+
+/// 与 `emit_error` 相同的退出码/JSON 逻辑；人类模式支持少量颜色与下一步提示。
+pub fn emit_error_with_style(
+    json_mode: bool,
+    style: Style,
+    command: &str,
+    error: &CliError,
+    stdout: &mut dyn Write,
+    stderr: &mut dyn Write,
+) -> i32 {
     if json_mode {
         let payload = ErrorOutput {
             schema_version: SCHEMA_VERSION,
@@ -74,7 +111,11 @@ pub fn emit_error(
             let _ = stdout.flush();
         }
     } else {
-        let _ = writeln!(stderr, "error [{}]: {}", error.code(), error.message());
+        let _ = writeln!(stderr, "{} {}", style.bad("错误："), error.message());
+        let hint = error.kind().hint();
+        if !hint.is_empty() {
+            let _ = writeln!(stderr, "{} {}", style.label("提示："), hint);
+        }
         let _ = stderr.flush();
     }
     error.exit_code()
@@ -111,6 +152,10 @@ pub fn handle_parse_failure(
         return emit_error(true, command, &cli_error, stdout, stderr);
     }
     let _ = stderr.write_all(rendered.as_bytes());
+    let _ = writeln!(
+        stderr,
+        "\n提示：运行 mm3a-usb help 查看全部命令、参数与示例。"
+    );
     let _ = stderr.flush();
     EXIT_USAGE
 }

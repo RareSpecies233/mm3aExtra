@@ -652,7 +652,10 @@ mod cli_parse_tests {
         assert!(!cli.global.json);
         assert_eq!(cli.global.device, None);
         match cli.command {
-            crate::cli::Command::Watch { interval_ms } => assert_eq!(interval_ms, 100),
+            crate::cli::Command::Watch { interval_ms, line } => {
+                assert_eq!(interval_ms, 100);
+                assert!(!line);
+            }
             other => panic!("解析到错误命令：{other:?}"),
         }
 
@@ -768,10 +771,25 @@ mod info_tests {
         assert_eq!(code, 0, "stderr={stderr}");
         assert!(stderr.is_empty());
         assert!(stdout.contains("mock://mm3a/vendor"));
-        assert!(stdout.contains("0x35D8"));
-        assert!(stdout.contains("0x012E"));
-        assert!(stdout.contains("1.2.5"));
-        assert!(stdout.contains("unknown"));
+        assert!(stdout.contains("设备："));
+        assert!(stdout.contains("序列号："));
+        assert!(stdout.contains("厂商 HID 接口：可用"));
+        assert!(stdout.contains("固件版本：1.2.5"));
+        assert!(!stdout.contains("Some("));
+        assert!(!stdout.contains("usage_page="));
+    }
+
+    #[test]
+    fn info_human_verbose_shows_all_interface_details() {
+        let transport = MockTransport::new();
+        transport.queue_frame(firmware_frame("1.2.5"));
+        let mut backend = MockBackend::single_vendor(transport);
+        let (code, stdout, stderr) = run_cli(&["mm3a-usb", "info", "--verbose"], &mut backend);
+        assert_eq!(code, 0, "stderr={stderr}");
+        assert!(stdout.contains("全部 HID 接口（--verbose）"));
+        assert!(stdout.contains("VID 0x35D8 / PID 0x012E"));
+        assert!(stdout.contains("usage page 0x008C"));
+        assert!(stdout.contains("扩展能力字段：未探测"));
     }
 
     #[test]
@@ -973,14 +991,18 @@ mod status_tests {
         let (code, stdout, stderr) = run_cli(&["mm3a-usb", "status"], &mut backend);
         assert_eq!(code, 0, "stderr={stderr}");
         assert!(stderr.is_empty());
-        assert!(stdout.contains("snapshot (HID 0x26 page=0"));
-        assert!(stdout.contains("telemetry (HID 0x26 page=1"));
-        assert!(stdout.contains("NOT atomic"));
-        assert!(stdout.contains("L=4660"));
-        assert!(stdout.contains("R=255"));
-        assert!(stdout.contains("AVG=160"));
-        assert!(stdout.contains("sample_rate_raw=10"));
-        assert!(stdout.contains("sample_rate_hz=96000"));
+        assert!(stdout.contains("状态快照（HID 0x26 page=0）"));
+        assert!(stdout.contains("实时遥测（HID 0x26 page=1）"));
+        assert!(stdout.contains("不是同一时刻的原子快照"));
+        assert!(stdout.contains("VU：左 4660  ·  右 255  ·  综合 160"));
+        assert!(stdout.contains("96 kHz（原始码 10）"));
+        assert!(stdout.contains("削波：否"));
+        assert!(stdout.contains("主音量：12/16"));
+        assert!(stdout.contains("自动休眠：关闭"));
+        assert!(!stdout.contains("Some("));
+        assert!(!stdout.contains("V2Full"));
+        assert!(!stdout.contains("CustomPeq"));
+        assert!(!stdout.contains("? "));
     }
 
     #[test]
@@ -1112,9 +1134,10 @@ mod brightness_tests {
         let (code, stdout, stderr) = run_cli(&["mm3a-usb", "brightness", "get"], &mut backend);
         assert_eq!(code, 0, "stderr={stderr}");
         assert!(stderr.is_empty());
-        assert!(stdout.contains("brightness: 255"));
-        assert!(stdout.contains("mode: stock"));
-        assert!(stdout.contains("[0, 0, 0]"));
+        assert!(stdout.contains("当前亮度：255/255"));
+        assert!(stdout.contains("模式：原厂状态色（Stock）"));
+        assert!(!stdout.contains("RGB："));
+        assert!(!stdout.contains("Some("));
     }
 
     #[test]
@@ -1338,8 +1361,10 @@ mod brightness_tests {
         assert_eq!(code, 0, "stderr={stderr}");
         assert!(stderr.is_empty());
         assert!(stdout.contains("64"));
-        assert!(stdout.contains("persist=false"));
-        assert!(stdout.contains("readback verified"));
+        assert!(stdout.contains("已将亮度设为 64/255"));
+        assert!(stdout.contains("仅本次生效（未写入 Flash）"));
+        assert!(stdout.contains("回读确认：64/255"));
+        assert!(!stdout.contains("persist=false"));
         assert_eq!(transport.sent()[0][9], 0);
     }
 }
@@ -1501,13 +1526,12 @@ mod watch_tests {
         assert!(err.is_empty());
         for (index, line) in lines.iter().enumerate() {
             assert!(!line.contains('\n'), "人类可读行必须单行");
-            assert!(line.starts_with(&format!("seq={} ", index + 1)));
-            assert!(line.contains("elapsed_ms="));
-            assert!(line.contains("L="));
-            assert!(line.contains("R="));
-            assert!(line.contains("AVG="));
-            assert!(line.contains("sample_rate_hz=unknown"));
-            assert!(line.contains("sample_rate_raw=7"));
+            assert!(line.starts_with(&format!("#{:04}", index + 1)));
+            assert!(line.contains("VU 左="));
+            assert!(line.contains("右="));
+            assert!(line.contains("综合="));
+            assert!(line.contains("未知采样率（原始码 7）"));
+            assert!(line.contains("削波=否"));
         }
     }
 
@@ -1813,8 +1837,10 @@ mod error_output_tests {
         assert_eq!(code, 5);
         assert!(out.is_empty());
         let text = String::from_utf8(err).unwrap();
-        assert!(text.contains("error [unsupported]"));
+        assert!(text.contains("错误："));
         assert!(text.contains("mock unsupported"));
+        assert!(text.contains("提示："));
+        assert!(text.contains("当前固件不支持"));
     }
 
     #[test]
@@ -1832,6 +1858,251 @@ mod error_output_tests {
         let (code, stdout, stderr) = run_cli(&["mm3a-usb", "brightness", "get"], &mut backend);
         assert_eq!(code, 3);
         assert!(stdout.is_empty());
-        assert!(stderr.contains("error [timeout]"));
+        assert!(stderr.contains("错误："));
+        assert!(stderr.contains("超时"));
+        assert!(stderr.contains("提示："));
+    }
+}
+
+mod human_ui_tests {
+    use super::*;
+    use crate::commands::execute_with_backend_with_terminal;
+    use crate::human;
+    use crate::telemetry::WatchSample;
+
+    fn run_cli_terminal(
+        args: &[&str],
+        backend: &mut MockBackend,
+        is_tty: bool,
+        color: bool,
+    ) -> (i32, String, String) {
+        let cli = parse_cli(args);
+        let mut out = Vec::new();
+        let mut err = Vec::new();
+        let code =
+            execute_with_backend_with_terminal(&cli, backend, &mut out, &mut err, is_tty, color);
+        (
+            code,
+            String::from_utf8(out).expect("stdout 必须是 UTF-8"),
+            String::from_utf8(err).expect("stderr 必须是 UTF-8"),
+        )
+    }
+
+    #[test]
+    fn watch_line_flag_parses_and_defaults_to_fullscreen_capable_mode() {
+        let cli = parse_cli(&["mm3a-usb", "watch"]);
+        match cli.command {
+            crate::cli::Command::Watch { line, .. } => assert!(!line),
+            other => panic!("解析到错误命令：{other:?}"),
+        }
+        let cli = parse_cli(&["mm3a-usb", "watch", "--line"]);
+        match cli.command {
+            crate::cli::Command::Watch { line, .. } => assert!(line),
+            other => panic!("解析到错误命令：{other:?}"),
+        }
+    }
+
+    #[test]
+    fn vu_bar_and_sample_rate_formatters_are_human_friendly() {
+        assert_eq!(human::vu_bar(0, 10), "░".repeat(10));
+        assert_eq!(human::vu_bar(u16::MAX, 10), "█".repeat(10));
+        assert_eq!(human::vu_bar(32_768, 10), "█████░░░░░");
+        assert_eq!(human::vu_bar(100, 0), "");
+        assert_eq!(
+            human::format_sample_rate(Some(44_100), Some(1)),
+            "44.1 kHz（原始码 1）"
+        );
+        assert_eq!(human::format_sample_rate(Some(96_000), None), "96 kHz");
+        assert_eq!(
+            human::format_sample_rate(None, Some(7)),
+            "未知采样率（原始码 7）"
+        );
+        assert_eq!(human::format_sample_rate(None, None), "未知采样率");
+        assert_eq!(human::yes_no(true), "是");
+        assert_eq!(human::yes_no(false), "否");
+    }
+
+    #[test]
+    fn status_human_uses_chinese_labels_and_never_debug_enums() {
+        let transport = MockTransport::new();
+        transport.queue_frame(snapshot_frame());
+        transport.queue_frame(telemetry_frame(0x1234, 0x00FF, 0x00A0, 10, 0));
+        let mut backend = MockBackend::single_vendor(transport);
+        let (code, stdout, stderr) = run_cli(&["mm3a-usb", "status"], &mut backend);
+        assert_eq!(code, 0, "stderr={stderr}");
+        assert!(stderr.is_empty());
+        assert!(stdout.contains("设备：MOONDROP MM3A（固件类型：v2-full）"));
+        assert!(stdout.contains("状态快照（HID 0x26 page=0）"));
+        assert!(stdout.contains("输入源：USB"));
+        assert!(stdout.contains("主音量：12/16"));
+        assert!(stdout.contains("静音：否"));
+        assert!(stdout.contains("EQ 预设：音乐"));
+        assert!(stdout.contains("左右反转：否"));
+        assert!(stdout.contains("指示灯：亮度 128/255"));
+        assert!(stdout.contains("模式：原厂状态色（Stock）"));
+        assert!(stdout.contains("自动休眠：关闭"));
+        assert!(stdout.contains("实时遥测（HID 0x26 page=1）"));
+        assert!(stdout.contains("VU：左 4660  ·  右 255  ·  综合 160"));
+        assert!(stdout.contains("96 kHz（原始码 10）"));
+        assert!(stdout.contains("不是同一时刻的原子快照"));
+        for debug in ["Some(", "None", "V2Full", "CustomPeq", "Music", "Usb"] {
+            assert!(
+                !stdout.contains(debug),
+                "人类输出不应包含调试文本 {debug}: {stdout}"
+            );
+        }
+    }
+
+    #[test]
+    fn color_only_applies_to_human_tty_output() {
+        // TTY + color：人类输出含 ANSI 样式。
+        let transport = MockTransport::new();
+        transport.queue_frame(snapshot_frame());
+        transport.queue_frame(telemetry_frame(0x1234, 0x00FF, 0x00A0, 10, 0));
+        let mut backend = MockBackend::single_vendor(transport);
+        let (code, colored, stderr) =
+            run_cli_terminal(&["mm3a-usb", "status"], &mut backend, true, true);
+        assert_eq!(code, 0, "stderr={stderr}");
+        assert!(colored.contains("\x1b["));
+        assert!(colored.contains("状态快照"));
+
+        // 非 TTY：即使调用方误传 color=true 也不输出 ANSI。
+        let transport = MockTransport::new();
+        transport.queue_frame(snapshot_frame());
+        transport.queue_frame(telemetry_frame(0x1234, 0x00FF, 0x00A0, 10, 0));
+        let mut backend = MockBackend::single_vendor(transport);
+        let (code, plain, _) = run_cli_terminal(&["mm3a-usb", "status"], &mut backend, false, true);
+        assert_eq!(code, 0);
+        assert!(!plain.contains("\x1b["));
+
+        // JSON 永远不带 ANSI，即使 TTY + color。
+        let transport = MockTransport::new();
+        transport.queue_frame(snapshot_frame());
+        transport.queue_frame(telemetry_frame(0x1234, 0x00FF, 0x00A0, 10, 0));
+        let mut backend = MockBackend::single_vendor(transport);
+        let (code, json_out, _) =
+            run_cli_terminal(&["mm3a-usb", "status", "--json"], &mut backend, true, true);
+        assert_eq!(code, 0);
+        assert!(!json_out.contains("\x1b["));
+        let value = parse_json_line(&json_out);
+        assert_eq!(value["atomic"].as_bool(), Some(false));
+        assert_eq!(value["snapshot"]["track"], "V2Full");
+        assert_eq!(value["telemetry"]["left"].as_u64(), Some(0x1234));
+    }
+
+    #[test]
+    fn watch_screen_renderer_contains_dashboard_fields_and_optional_color() {
+        let telemetry = codec::decode_telemetry(&telemetry_frame(0x1234, 0x00FF, 0x00A0, 10, 0))
+            .expect("测试遥测帧必须可解码");
+        let sample = WatchSample::new(3, 1_500, telemetry);
+        let screen = human::render_watch_screen(
+            Some("v2-mini"),
+            Some("1.2.5"),
+            &sample,
+            100,
+            80,
+            human::Style::plain(),
+        );
+        for needle in [
+            "MOONDROP MM3A  ·  v2-mini  ·  固件 1.2.5",
+            "采样率：96 kHz（原始码 10）",
+            "刷新间隔 100 ms",
+            "序号 3",
+            "已运行 1.5 秒",
+            "左声道",
+            "右声道",
+            "综合",
+            "4660 / 65535",
+            "削波：否",
+            "按 Ctrl-C 退出",
+            "█",
+            "░",
+        ] {
+            assert!(
+                screen.contains(needle),
+                "全屏画面缺少 `{needle}`：\n{screen}"
+            );
+        }
+        assert!(!screen.contains('\x1b'));
+
+        let colored = human::render_watch_screen(
+            Some("v2-mini"),
+            None,
+            &sample,
+            50,
+            80,
+            human::Style::new(true),
+        );
+        assert!(colored.contains("\x1b["));
+        assert!(colored.contains("\x1b[0m"));
+        assert!(colored.contains("未知固件") || !colored.contains("固件 1.2.5"));
+
+        let clipped_telemetry =
+            codec::decode_telemetry(&telemetry_frame(0x0100, 0xFE10, 0x0200, 0, 0))
+                .expect("削波遥测帧必须可解码");
+        assert!(clipped_telemetry.clipping);
+        let clipped = WatchSample::new(1, 0, clipped_telemetry);
+        let screen_clipped =
+            human::render_watch_screen(None, None, &clipped, 100, 80, human::Style::new(true));
+        assert!(screen_clipped.contains("削波：\x1b[1;31m是\x1b[0m"));
+    }
+
+    #[test]
+    fn watch_line_uses_concise_chinese_fields_and_no_ansi() {
+        let telemetry = codec::decode_telemetry(&telemetry_frame(0x1234, 0x00FF, 0x00A0, 10, 0))
+            .expect("测试遥测帧必须可解码");
+        let sample = WatchSample::new(12, 1_234, telemetry);
+        let line = sample.to_human_line();
+        assert!(!line.contains('\x1b'));
+        assert!(!line.contains('\n'));
+        assert!(line.starts_with("#0012"));
+        assert!(line.contains("1.23s"));
+        assert!(line.contains("VU 左=4660 右=255 综合=160"));
+        assert!(line.contains("96.0 kHz"));
+        assert!(line.contains("削波=否"));
+        assert!(line.contains("BT=1"));
+    }
+
+    #[test]
+    fn brightness_human_renderers_are_chinese_and_mention_scope() {
+        let transport = MockTransport::new();
+        transport.queue_frame(led_frame(0, 64, [0, 0, 0]));
+        let mut backend = MockBackend::single_vendor(transport);
+        let (code, stdout, stderr) = run_cli(
+            &["mm3a-usb", "brightness", "set", "64", "--persist"],
+            &mut backend,
+        );
+        assert_eq!(code, 0, "stderr={stderr}");
+        assert!(stderr.is_empty());
+        assert!(stdout.contains("已将亮度设为 64/255"));
+        assert!(stdout.contains("已写入 Flash（持久化，重启后保留）"));
+        assert!(stdout.contains("回读确认：64/255"));
+        assert!(!stdout.contains("persist="));
+    }
+
+    #[test]
+    fn print_all_help_lists_every_command_path_and_examples() {
+        let mut output = Vec::new();
+        crate::cli::print_all_help(&mut output).expect("生成全部帮助失败");
+        let text = String::from_utf8(output).expect("帮助必须是 UTF-8");
+        for needle in [
+            "命令：mm3a-usb info",
+            "命令：mm3a-usb status",
+            "命令：mm3a-usb watch",
+            "命令：mm3a-usb brightness get",
+            "命令：mm3a-usb brightness set",
+            "命令：mm3a-usb help-all",
+            "--line",
+            "--persist",
+            "--interval-ms",
+            "示例：",
+            "mm3a-usb help",
+        ] {
+            assert!(text.contains(needle), "全部帮助缺少 `{needle}`：\n{text}");
+        }
+        assert!(
+            !text.contains("Print this message"),
+            "应隐藏 clap 内置 help 详情"
+        );
     }
 }

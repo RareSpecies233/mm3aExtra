@@ -3,12 +3,13 @@
 面向 MOONDROP MM3A 的最小工具仓库：日常 USB CLI + 固件获取、检查、差异化、构建、验证与受控 BLE 刷写工具，以及最小自定义固件 `v2-mini`。本目录自包含，不需要访问父目录。
 
 > 状态：2027-01-01 离线实现与验证完成；**已实机刷写 `v2-mini` 并完成刷后 USB 只读 Gate 0**（`0x26 page=0/1` 回包，`status` 识别 `V2Mini`）。
+> `mm3a-usb` 人类可用性优化已完成：`help` 一次看全、中文输出、TTY 少量颜色、`watch` 全屏刷新（`--line` 逐行）。
 > 尚未验证：亮度写入/持久化、官方 Hub 网页与手机 App 兼容性、长时禁休眠等；后续实机测试仍需用户逐项明确授权。
 > 工作起点：先读 [AGENTS.md](AGENTS.md)，再读 [HANDOFF.md](HANDOFF.md)。
 
 ## 两个产品
 
-1. **`mm3a-usb`**（`crates/mm3a-usb`）：日常 USB HID CLI。`info` / `status` / `watch` 只读状态快照（`0x26 page=0`）与 VU/采样率遥测（`page=1`）；`brightness get/set` 通过 `0x25` 的 Stock 亮度子集读写 0..255，默认只改 RAM，`--persist` 才写 NVRAM；SET 后回读确认。不提供音量、PEQ、刷机、关机、清配对。另有只读 Gate 0 探针 `mm3a-hid-probe`。
+1. **`mm3a-usb`**（`crates/mm3a-usb`）：日常 USB HID CLI。`info` / `status` / `watch` 只读状态快照（`0x26 page=0`）与 VU/采样率遥测（`page=1`）；`brightness get/set` 通过 `0x25` 的 Stock 亮度子集读写 0..255，默认只改 RAM，`--persist` 才写 NVRAM；SET 后回读确认。不提供音量、PEQ、刷机、关机、清配对。默认中文人类输出、TTY 少量颜色；`mm3a-usb help` / `help-all` 一次列出全部命令的用法、示例与注意事项；`watch` 在 TTY 下默认全屏刷新（Ctrl-C 恢复终端），`watch --line` 逐行，`--json` 始终无颜色的 JSON/JSON Lines。另有只读 Gate 0 探针 `mm3a-hid-probe`。
 2. **`mm3a-fw`**（`crates/mm3a-fw`）：固件生命周期工具。`firmware fetch / inspect / diff / build / verify / flash`。刷写只走 BLE FF15，真实刷写需显式 `--yes`（TTY 再输入 `FLASH`；非 TTY 还需 `--ack-usb-unplugged`、`--ack-stable-power`），终块后保持连接 ≥5 秒，失败不重试/不回滚。`--dry-run` 只做文件校验、BLE 预检与计划输出。
 
 `v2-mini`（profile id `4`，独立于旧三档）只包含：UAC1 FU ID=2（17 档系统原生音量）、静态禁用三条自动休眠/关机路径、`HID 0x25` 亮度 0..255（仅 Stock、显式持久化）、`HID 0x26` 只读快照/遥测（`profile_id=4`，`max_peq_bands=0`）、保留原厂 BLE F5 保存语义。不启用 18 段 PEQ、BLE F31、动态休眠、自定义 RGB、VU 律动、输入切换、平衡、单声道、游戏模式、有线 OTA。设计见 [docs/V2MINI_DESIGN.md](docs/V2MINI_DESIGN.md)。
@@ -26,6 +27,13 @@ MM3A_REQUIRE_FIRMWARE=1 cargo test --workspace
 
 cargo run -p mm3a-usb -- --help
 cargo run -p mm3a-fw -- --help
+
+# 人类可读使用（Release 二进制；help 一次看全）
+./target/release/mm3a-usb help
+./target/release/mm3a-usb info
+./target/release/mm3a-usb status
+./target/release/mm3a-usb watch            # TTY 全屏；Ctrl-C 退出
+./target/release/mm3a-usb watch --line     # 逐行输出
 
 # 构建并验证 v2-mini（需要本地官方缓存；产物只写 Git 忽略目录）
 cargo run -p mm3a-fw -- firmware build --profile v2-mini \
