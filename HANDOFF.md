@@ -1,7 +1,7 @@
 # HANDOFF — mm3aExtra 实现状态
 
 > 更新时间：2027-01-01
-> 当前阶段：**离线实现与验证已完成；已按用户授权完成原厂 1.2.5 的只读 USB 检查（`info` 成功、`0x26` 探针无回包）；未刷写任何固件。**
+> 当前阶段：**v2-mini 已通过 BLE FF15 刷写并由终块 ACK 确认（2027-01-01 18:19:56–18:23:08）；尚未做刷后开机/USB 复测。**
 
 ## 1. 已交付（代码）
 
@@ -52,7 +52,12 @@
   - 连接后校验 GAIA/OTA 特征存在；GAIA F0 查询型号 `MOONDROP MM3A`、固件版本 `1.2.5`；协商 MTU 256（ATT 载荷 244）；陈旧 GAIA 通知清空 0 条。
   - 计划：1,674 × 512 B，token `0xFFFFFFFF`，fresh session，ACK 超时 90,000 ms，pacing 20 ms，保连 ≥5,000 ms，失败不重试/不自动回滚。
   - **未发送 OTA Auth / Version / Start / 任何数据块**；未刷写。本地证据在 `artifacts/notes/flash-dryrun-2027-01-01/`（Git 忽略）。
-- **未运行**：真实 OTA 刷写、真机亮度写入/持久化、设备重启或官方 App 兼容性测试。
+- **已运行（2027-01-01，用户明确授权真实刷写）**：
+  - 刷前只读枚举确认 USB 未枚举到 MM3A（`mm3a-usb info` 退出 2），符合 USB 已拔。
+  - 命令：`mm3a-fw firmware flash --image artifacts/v2-mini/v2-mini.fot --yes --ack-usb-unplugged --ack-stable-power --json`（非交互终端，双 ack 旗标由用户确认后提供）。
+  - 结果：exit 0，stderr 为空；`mode=executed`；`blocks_sent=1674/1674`；`fragments_written=5022`；`writes_total=5025`（Auth+Version+Start+数据分片）；`notifications_read=1676`；终块 ACK `908BFF`；`min_hold_ms=5000`；`still_connected_after_hold=true`；`final_state=HoldingPostCommit {…}`。
+  - 会话耗时约 3 分 12 秒（18:19:56–18:23:08 +0800）；保连期内无写入，保连完成后由工具断开。无重试、无自动回滚。证据在 `artifacts/notes/flash-executed-2027-01-01/`（Git 忽略）。
+- **未运行（刷后）**：设备开机确认、USB 重新连接后的 `mm3a-hid-probe`/`mm3a-usb status`（`0x26`/Gate 0）复测、亮度写入/持久化、设备重启与官方 App 兼容性测试。
 
 ## 3. 复现命令
 
@@ -90,7 +95,7 @@ cargo run -p mm3a-usb --bin mm3a-hid-probe -- --help   # 不要运行于真机�
 - **v2-mini 遥测**：实现 `0x26 page=0/1`；不实现 `0x3B`。`max_peq_bands=0`、`ext_cap_bits=0`。非法页/未知/不支持命令无回复（表现为超时），不伪造错误码。
 - **v2-mini NVRAM**：复用 `v2_cfg`（Page0 0xC0..0xCF），亮度字节为 cfg 偏移 6；冷启只保留 `LR_REVERSE` 标志在 RAM（不回写），空/坏 CRC 用默认亮度 255 且零写入。
 - **Flash 安全语义**：真实刷写缺 `--yes` / 非 TTY 缺 ack → 退出 8，且在 BLE 访问前返回（有测试）。`--dry-run` 仍会扫描/连接 BLE 并做文件与 GAIA F0 型号/版本预检，只是不发送 Auth/Version/Start/数据块。
-- **真实 BLE 仅完成 dry-run 预检**：`flash --dry-run` 已实际验证扫描、GATT 连接与身份/服务校验、GAIA F0 型号/版本查询（结果见 §2）。**FF15 OTA 传输（Auth/Version/Start/数据块/终块保连）从未在真机执行**，相关行为目前只有状态机与 mock 覆盖。USB 是否已拔线没有自动检测，依赖交互提示或非 TTY 的 `--ack-usb-unplugged`；供电稳定依赖用户确认。
+- **真实 BLE 刷写已执行并收到终块 ACK**：dry-run 已验证扫描/GATT/GAIA F0；随后真实会话完成 1,674 块、收到 `90 8B FF` 并完成 ≥5 秒保连（详见 §2）。**刷后设备是否能正常开机、`v2-mini` 运行状态、`0x26` 回包与官方 App 兼容性尚未验证**；刷写过程的成功仅来自设备 ACK 与工具报告。USB 是否已拔线没有自动检测，依赖交互提示或非 TTY 的 `--ack-usb-unplugged`；供电稳定依赖用户确认。
 - **原厂基线只读检查结果**：`hidapi` 在同一 Mac 上收到 `0x0C` 的输入报告（固件版本 `1.2.5`），说明旧“IOKit 完全收不到输入报告”的结论至少不适用于 hidapi 的 `read_timeout` 路径；回包实际是 64 B 还是 63 B 形态未记录原始字节。`0x26 page=0` 在原厂 1.2.5 上 1,000 ms 与 2,500 ms 均无回包（原厂不支持该私有命令，且 `status`/`watch` 依赖它）。**在 v2-mini 上复测 `0x26`/page1 之前，不能宣称 `status`/`watch` 实机可用。**
 - **CLI 退出码边界**：`mm3a-usb` 对原厂不支持/不回复的私有命令按读超时退出 3（不是 5）；`Unsupported=5` 类型保留但无自动触发路径（设备没有显式 unsupported 帧）。`info` 能力字段为 `unknown`，不猜测固件版本。
 - **verify 范围**：`--unicorn` 已对 v2-mini（专用 M-01..M-07）与既有三档 v2-lite/v2-full/v2-debug（上游套件）全部实际运行通过。stock 官方镜像的 `--unicorn` 标记为 not_applicable（仅哈希/结构验证）。
@@ -99,9 +104,9 @@ cargo run -p mm3a-usb --bin mm3a-hid-probe -- --help   # 不要运行于真机�
 
 ## 5. 下一步（全部需要用户当次明确授权）
 
-1. **Gate 0 剩余部分（需先获授权刷入 v2-mini）**：当前原厂 1.2.5 的只读探针已完成——`0x0C` 原生回包可用，`0x26 page=0` 因原厂不支持而超时（1,000/2,500 ms，退出 3）。用户已明确“先别刷固件”；获得单独授权并刷入 v2-mini 后，复跑 `mm3a-hid-probe` 与 `mm3a-usb status`，记录 `0x26 page=0/1` 原始回包长度与内容；若仍无回包，再按 `docs/USBCLI_SPEC.md` §8 的 A/B/C 方案评估，不要擅自换路径。
+1. **刷后 Gate 0 复测（待用户让设备开机并接回 USB）**：v2-mini 已于 18:23:08 收到终块 ACK；若设备蓝灯待机，按说明长按旋钮 2–3 秒开机，然后接回 USB。经用户确认后先运行 `mm3a-hid-probe`（`0x26 page=0`）与 `mm3a-usb status`，记录 `0x26 page=0/1` 原始回包长度、`profile_id=4` 与字段。此前原厂 1.2.5 上 `0x0C` 原生回包可用、`0x26 page=0` 因不支持而超时（1,000/2,500 ms，退出 3）。若 v2-mini 上仍无回包，再按 `docs/USBCLI_SPEC.md` §8 的 A/B/C 方案评估，不要擅自换路径。
 2. 若 v2-mini 上只读 `status` 可用：单独授权做 `brightness set 0/128/255`（先不带 `--persist`，再做一次 `--persist` 重启保持）。
-3. 固件：`flash --dry-run` 已于 2027-01-01 通过（型号/版本/MTU/计划均正常，未发送 OTA 字节）。下一步是在用户**明确授权真实刷写**且确认 USB 保持拔掉、稳定供电、回滚包就绪后，运行 `mm3a-fw firmware flash --image artifacts/v2-mini/v2-mini.fot --yes`（交互终端再输入 `FLASH`）；刷写中不得断电/断连。首次从原厂刷入后可能需要长按 2–3 秒开机，随后复测 Gate 0。
+3. 固件：`v2-mini` 真实刷写已于 2027-01-01 18:23:08 完成并收到终块 ACK（保连 5,000 ms）；尚无刷后设备行为证据。若首次从原厂刷入后蓝灯待机，长按旋钮 2–3 秒开机；随后插 USB 做只读复测。之后才讨论官方 Hub 网页/手机 App 兼容性及亮度写入验证（均需逐项授权）。若设备无法启动或无法广播 BLE，只能如实报告，不存在已验证救砖路径。
 4. 兼容性：官方 Hub 网页 USB（UAC1 17 档音量、原厂保存、PEQ/其他开关）、官方手机 App BLE（F5 8 段保存后重启仍保留）、静态 no-idle 长时路径、亮度重启保持、手动关机/按键。
 5. 未决用户决策：官方客户端版本基线；亮度 `set` 默认临时 vs 持久（当前规格：默认临时，`--persist` 才写）；原生 HID 读不到时改描述符还是 BLE；是否长期维护 v2-mini 对上游的跟踪；新仓库许可证。
 
