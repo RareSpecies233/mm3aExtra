@@ -2074,6 +2074,7 @@ mod human_ui_tests {
         }
         assert!(screen.contains(&format!("{left_field} dBFS")));
         assert!(!screen.contains('\x1b'));
+        assert!(!screen.ends_with('\n'), "全屏帧不使用尾换行，避免滚屏");
         for removed in [
             "v2-full",
             "固件 1.2.5",
@@ -2219,9 +2220,19 @@ mod human_ui_tests {
     #[test]
     fn colored_raw_and_dbfs_bars_keep_original_scale_and_add_marker() {
         let colored = human::raw_vu_bar(u16::MAX, 24, human::Style::new(true));
-        for code in ["\x1b[32m", "\x1b[33m", "\x1b[38;5;208m", "\x1b[1;31m"] {
+        for code in [
+            "\x1b[0;32m",
+            "\x1b[0;33m",
+            "\x1b[0;38;5;208m",
+            "\x1b[0;1;31m",
+        ] {
             assert!(colored.contains(code), "原始条缺少颜色 {code:?}");
         }
+        assert!(
+            colored.matches("\x1b[").count() <= 6,
+            "连续同色格应合并 SGR，实际转义数 {}",
+            colored.matches("\x1b[").count()
+        );
         let plain = human::raw_vu_bar(u16::MAX, 24, human::Style::plain());
         assert_eq!(plain, "█".repeat(24));
         assert!(!plain.contains('\x1b'));
@@ -2244,8 +2255,42 @@ mod human_ui_tests {
             "░".repeat(24)
         );
         let dbfs_colored = human::dbfs_meter_bar(-12.0, Some(-1.0), 24, human::Style::new(true));
-        assert!(dbfs_colored.contains("\x1b[1;37m◆\x1b[0m"));
-        assert!(dbfs_colored.contains("\x1b[32m"));
+        assert!(dbfs_colored.contains("\x1b[0;1;37m◆"));
+        assert!(dbfs_colored.contains("\x1b[0;32m"));
+        assert!(
+            dbfs_colored.matches("\x1b[").count() <= 6,
+            "电平条应只按颜色段输出 SGR，实际转义数 {}",
+            dbfs_colored.matches("\x1b[").count()
+        );
+    }
+
+    #[test]
+    fn frame_diff_clears_once_and_rewrites_only_changed_rows() {
+        let mut diff = human::FrameDiff::new();
+        let first = diff.next_frame("alpha\nbeta\ngamma");
+        assert!(first.starts_with("\x1b[2J"));
+        assert_eq!(first.matches("\x1b[2J").count(), 1, "首帧只清屏一次");
+        assert!(first.contains("\x1b[1;1H\x1b[2Kalpha"));
+        assert!(first.contains("\x1b[2;1H\x1b[2Kbeta"));
+        assert!(first.contains("\x1b[3;1H\x1b[2Kgamma"));
+        assert!(!first.contains('\n'), "全屏差分不得输出换行");
+
+        let same = diff.next_frame("alpha\nbeta\ngamma");
+        assert!(same.is_empty(), "内容未变时应跳过写入：{same:?}");
+
+        let changed = diff.next_frame("alpha\nBETA\ngamma");
+        assert!(!changed.contains("\x1b[2J"), "后续帧不得清全屏");
+        assert!(changed.contains("\x1b[2;1H\x1b[2KBETA"));
+        assert!(!changed.contains("alpha"));
+        assert!(!changed.contains("gamma"));
+        assert!(!changed.contains('\n'));
+
+        let shrunk = diff.next_frame("alpha");
+        assert!(!shrunk.contains("\x1b[2J"), "行数减少也不得清全屏");
+        assert!(!shrunk.contains("alpha"), "未变化的行不应重写");
+        assert!(shrunk.contains("\x1b[2;1H\x1b[2K"));
+        assert!(shrunk.contains("\x1b[3;1H\x1b[2K"));
+        assert!(!shrunk.contains('\n'));
     }
 
     #[test]

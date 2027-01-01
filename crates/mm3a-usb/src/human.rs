@@ -180,14 +180,6 @@ fn zone_ansi(zone: MeterZone) -> &'static str {
     }
 }
 
-fn colored_cell(style: Style, code: &str, cell: &str) -> String {
-    if style.color {
-        style.paint(code, cell)
-    } else {
-        cell.to_owned()
-    }
-}
-
 fn render_meter_bar(
     width: usize,
     filled: usize,
@@ -198,14 +190,39 @@ fn render_meter_bar(
     let width = width.max(1);
     let filled = filled.min(width);
     let mut out = String::new();
-    for idx in 0..width {
-        if marker_col == Some(idx) {
-            out.push_str(&colored_cell(style, "1;37", "◆"));
-        } else if idx < filled {
-            out.push_str(&colored_cell(style, zone_ansi(zone_at(idx)), "█"));
-        } else {
-            out.push_str(&colored_cell(style, "2;90", "░"));
+    if !style.color {
+        for idx in 0..width {
+            let cell = if marker_col == Some(idx) {
+                "◆"
+            } else if idx < filled {
+                "█"
+            } else {
+                "░"
+            };
+            out.push_str(cell);
         }
+        return out;
+    }
+    // 合并连续同色格的 SGR：一条满宽彩色条通常只需 4–6 段转义，而不是逐格输出。
+    let mut active: Option<&'static str> = None;
+    for idx in 0..width {
+        let (code, cell): (&'static str, &'static str) = if marker_col == Some(idx) {
+            ("1;37", "◆")
+        } else if idx < filled {
+            (zone_ansi(zone_at(idx)), "█")
+        } else {
+            ("2;90", "░")
+        };
+        if active != Some(code) {
+            out.push_str("\x1b[0;");
+            out.push_str(code);
+            out.push('m');
+            active = Some(code);
+        }
+        out.push_str(cell);
+    }
+    if active.is_some() {
+        out.push_str("\x1b[0m");
     }
     out
 }
@@ -596,9 +613,66 @@ pub fn render_watch_screen(frame: &WatchScreen<'_>) -> String {
             style,
         ));
     }
-    let mut out = lines.join("\n");
-    out.push('\n');
-    out
+    lines.join("\n")
+}
+
+/// 全屏行级差分绘制器。
+///
+/// 首帧只清屏一次并写入所有行；后续帧只输出发生变化的行（绝对 CUP + EL(2K) + 内容），
+/// 并清除行数减少后遗留的旧行。输出不含换行符，因此行尾不会触发终端滚屏；
+/// 内容完全未变时返回空字符串，调用方应跳过写入。
+#[derive(Debug)]
+pub struct FrameDiff {
+    previous: Vec<String>,
+    first: bool,
+}
+
+impl Default for FrameDiff {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
+impl FrameDiff {
+    #[must_use]
+    pub fn new() -> Self {
+        Self {
+            previous: Vec::new(),
+            first: true,
+        }
+    }
+
+    /// 计算下一帧需要写出的终端字节（UTF-8 字符串）；内容相同则返回空串。
+    #[must_use]
+    pub fn next_frame(&mut self, frame: &str) -> String {
+        let lines: Vec<&str> = if frame.is_empty() {
+            vec![""]
+        } else {
+            frame.split('\n').collect()
+        };
+        let mut out = String::new();
+        if self.first {
+            // 仅进入全屏后的首帧清屏一次；后续帧绝不再输出 2J。
+            out.push_str("\x1b[2J");
+            self.first = false;
+            for (index, line) in lines.iter().enumerate() {
+                let _ = write!(out, "\x1b[{};1H\x1b[2K{line}", index + 1);
+            }
+        } else {
+            for (index, line) in lines.iter().enumerate() {
+                if self.previous.get(index).is_none_or(|old| old != line) {
+                    let _ = write!(out, "\x1b[{};1H\x1b[2K{line}", index + 1);
+                }
+            }
+            if lines.len() < self.previous.len() {
+                for index in lines.len()..self.previous.len() {
+                    let _ = write!(out, "\x1b[{};1H\x1b[2K", index + 1);
+                }
+            }
+        }
+        self.previous = lines.iter().map(|line| (*line).to_owned()).collect();
+        out
+    }
 }
 
 /// `info` 的中文输出；`target` 为唯一选定设备时显示摘要，否则列出全部候选。

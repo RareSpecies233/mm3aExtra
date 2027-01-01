@@ -493,7 +493,6 @@ fn watch_loop_inner(
 
 const ENTER_FULLSCREEN: &[u8] = b"\x1b[?1049h\x1b[?25l";
 const LEAVE_FULLSCREEN: &[u8] = b"\x1b[?25h\x1b[?1049l";
-const CLEAR_HOME: &str = "\x1b[H\x1b[2J";
 
 /// 备用屏幕 + 隐藏光标的作用域守卫：正常返回、错误返回或 panic 展开都会恢复终端。
 struct FullscreenTerminal<'a> {
@@ -839,6 +838,7 @@ fn run_watch(
         let reset_requested = Arc::new(AtomicBool::new(false));
         let _key_guard = start_reset_key_listener(Arc::clone(&reset_requested));
         let width = human::terminal_width();
+        let mut frame_diff = human::FrameDiff::new();
         let result = watch_loop_fullscreen(
             transport.as_mut(),
             timeout_ms,
@@ -860,10 +860,13 @@ fn run_watch(
                     width,
                     style,
                 });
+                let diff = frame_diff.next_frame(&screen);
+                if diff.is_empty() {
+                    return Ok(());
+                }
                 terminal
                     .out
-                    .write_all(CLEAR_HOME.as_bytes())
-                    .and_then(|()| terminal.out.write_all(screen.as_bytes()))
+                    .write_all(diff.as_bytes())
                     .and_then(|()| terminal.out.flush())
                     .map_err(|error| CliError::transport(format!("写入终端失败：{error}")))
             },
