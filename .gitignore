@@ -1,0 +1,14 @@
+# Proprietary firmware binaries: keep the cache local, never commit it.
+firmware-cache/*
+!firmware-cache/README.md
+
+# Local build outputs and analysis artifacts.
+artifacts/*
+!artifacts/.gitkeep
+target/
+__pycache__/
+*.pyc
+.venv/
+*.log
+.DS_Store
+

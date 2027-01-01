@@ -1,0 +1,40 @@
+{
+  "name": "mm3a-studio-workspace",
+  "version": "1.0.0",
+  "description": "MM3A Studio — All-in-one cross-platform controller (macOS/Windows/Linux/Android/iOS), MOONDROP community client, and custom firmware v2 platform for MOONDROP MM3A desktop speakers",
+  "private": true,
+  "packageManager": "pnpm@12.23.0",
+  "scripts": {
+    "install:skills": "rulesync install",
+    "sync:agents": "rulesync generate && openspec update",
+    "check:agents": "rulesync doctor && rulesync generate --check",
+    "spec:validate": "node scripts/verify.mjs --only spec",
+    "lint": "biome check --error-on-warnings .",
+    "format": "biome format --write .",
+    "web:dev": "pnpm --filter @mm3a/studio dev",
+    "web:check": "pnpm --filter @mm3a/studio check",
+    "web:build": "pnpm --filter @mm3a/studio build",
+    "site:dev": "pnpm --filter @mm3a/site dev",
+    "site:check": "pnpm --filter @mm3a/site check",
+    "site:build": "pnpm --filter @mm3a/site build",
+    "site:preview": "pnpm --filter @mm3a/site preview",
+    "verify:ui-arch": "node scripts/verify_ui_architecture.mjs",
+    "verify:rust-arch": "node scripts/verify_rust_architecture.mjs",
+    "ui:e2e:verify": "node scripts/verify_studio_e2e_ux.mjs",
+    "verify:ui-native": "node scripts/verify_studio_native_macos.mjs --run-ai-judge",
+    "verify:ui-ai-audit": "node scripts/ai_visual_qa_judge.mjs",
+    "verify:dist-purity": "node scripts/verify_dist_purity.mjs",
+    "studio:debug": "node scripts/studio-debug.mjs",
+    "studio:debug:matrix": "node scripts/studio-debug.mjs matrix",
+    "studio:tauri:dev:debug": "pnpm --filter @mm3a/studio tauri dev --config src-tauri/tauri.dev.conf.json -- --features dev-debug",
+    "tauri:dev": "pnpm --filter @mm3a/studio tauri dev",
+    "tauri:build": "pnpm --filter @mm3a/studio tauri build",
+    "tauri:build:dev:dmg": "pnpm --filter @mm3a/studio exec tauri build --target aarch64-apple-darwin --bundles dmg --features dev-debug --config src-tauri/tauri.dev-bundle.conf.json --ci",
+    "verify": "node scripts/verify.mjs"
+  },
+  "devDependencies": {
+    "@biomejs/biome": "^2.6.12",
+    "@fission-ai/openspec": "^2.5.0",
+    "rulesync": "^57.0.0"
+  }
+}

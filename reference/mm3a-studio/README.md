@@ -1,0 +1,284 @@
+<div align="center">
+
+<img src="apps/studio/public/favicon.svg" alt="MM3A Studio Logo" width="76" height="76" />
+
+<h1>MM3A Studio</h1>
+
+<p>
+  <strong>水月雨 MOONDROP MM3A 桌面监听音箱的全平台控台——免刷机开箱即用，按需解锁 18 段专业调音与静音无爆音切源</strong>
+</p>
+
+<p>
+  macOS · Windows · Linux · iPhone · Android · 命令行 ｜ 100% 开源免费 · 零广告零遥测
+</p>
+
+<p>
+  <strong>简体中文</strong> ·
+  <a href="./README.en.md">English</a> ·
+  <a href="https://awsl1414.github.io/mm3a-studio/">在线官网</a> ·
+  <a href="#-相比水月雨官方升级了什么">相比官方强在哪</a> ·
+  <a href="#-快速下载与上手">立即下载</a> ·
+  <a href="https://awsl1414.github.io/mm3a-studio/compare.html">完整功能对照</a> ·
+  <a href="#-赞赏与支持">赞赏支持</a>
+</p>
+
+<p>
+  <a href="https://github.com/awsl1414/mm3a-studio/releases"><img src="https://img.shields.io/github/v/release/awsl1414/mm3a-studio?style=flat-square&label=Release&color=0ea5e9" alt="GitHub Release" /></a>
+  <a href="https://github.com/awsl1414/mm3a-studio/actions/workflows/ci.yml"><img src="https://github.com/awsl1414/mm3a-studio/actions/workflows/ci.yml/badge.svg" alt="CI Status" /></a>
+  <img src="https://img.shields.io/badge/Platforms-macOS%20%7C%20Win%20%7C%20Linux%20%7C%20Android%20%7C%20iOS-1e293b?style=flat-square" alt="Platforms" />
+  <a href="https://github.com/awsl1414/homebrew-tap"><img src="https://img.shields.io/badge/Homebrew-awsl1414%2Ftap-f59e0b?style=flat-square&logo=homebrew&logoColor=white" alt="Homebrew Tap" /></a>
+  <img src="https://img.shields.io/badge/License-MIT-10b981?style=flat-square" alt="MIT License" />
+</p>
+
+<p>
+  <sub><strong>非官方声明：</strong>本项目为独立开源社区项目，与水月雨（MOONDROP）官方无隶属或背书关系；所有产品名与商标归各自权利人所有。</sub>
+</p>
+
+<br />
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/assets/showcase/hero-desktop-dark.webp" />
+  <source media="(prefers-color-scheme: light)" srcset="docs/assets/showcase/hero-desktop-light.webp" />
+  <img src="docs/assets/showcase/hero-desktop-dark.webp" alt="MM3A Studio 桌面主控台（自适应明暗主题）" width="100%" />
+</picture>
+
+</div>
+
+---
+
+## ✨ 相比水月雨官方，升级了什么？
+
+> **零强制刷机**：装上就能直接控制原厂音箱；如果想解锁 18 段硬件调音、消除切源爆音和声道平衡，再通过纯蓝牙一键安全升级自定义固件，随时可无损恢复原厂。
+
+| 对比维度   | 官方 App         | 免刷机直连         | 升级自定义固件     |
+| :--------- | :--------------- | :----------------- | :----------------- |
+| 多端使用   | 仅手机端         | 电脑、手机、命令行 | 全平台加实时状态   |
+| 专业调音   | 9 段基础滑块     | 8 段曲线与自动拟合 | 18 段调音与校准    |
+| 切源防爆音 | 易断联、偶发爆音 | 双通道连接防掉线   | 软静音消爆音防掉线 |
+| 硬件精控   | 无音量键与平衡   | 声道互换、关提示音 | 音量键、平衡、熄灯 |
+| 社区与顾问 | 试听易覆盖原设置 | 安全试听与 AI      | 18 段 AI 建议      |
+| 安全与隐私 | 闭源黑盒         | 开源免费、零遥测   | 防变砖升级可回滚   |
+
+可选固件提供两档：**v2-lite** 主打切源软静音防爆音、5 路输入直切与电脑系统音量键；**v2-full** 解锁完整 18 段硬件调音、0.05 dB 左右声道平衡、单声道监听与指示灯熄灭/调光，随时可一键恢复原厂。
+
+👉 **[查看全部 8 大维度完整功能与固件对照表（含工程师调试版）→](https://awsl1414.github.io/mm3a-studio/compare.html)**
+
+---
+
+## 🚀 快速下载与上手
+
+### 方式一：Homebrew 一键安装（macOS / Linux）
+
+```bash
+# 添加社区 Tap 并授信（Homebrew 5.x 首次安装需执行一次 trust）
+brew tap awsl1414/tap
+brew trust awsl1414/tap
+brew install --cask mm3a-studio
+
+# 安装独立命令行工具（macOS / Linux）
+brew install mm3a-cli
+
+# 后续一键升级
+brew upgrade --cask mm3a-studio && brew upgrade mm3a-cli
+```
+
+### 方式二：下载全 6 端正式版安装包（`v1.0.0`）
+
+前往 [**GitHub Releases（v1.0.0）**](https://github.com/awsl1414/mm3a-studio/releases) 或 [**官方产品页**](https://awsl1414.github.io/mm3a-studio/) 下载对应平台的正式版安装包：
+
+| 平台              | 正式版安装包（v1.0.0）                      | 特点与首次打开提示                                                                                                                         |
+| :---------------- | :------------------------------------------ | :----------------------------------------------------------------------------------------------------------------------------------------- |
+| **macOS**         | `MM3A-Studio-v1.0.0-aarch64.dmg`            | 支持 USB-C 与蓝牙双连接，内置应用内自动更新；首次打开若系统提示无法验证开发者，在终端运行 `xattr -cr "/Applications/MM3A Studio.app"` 即可 |
+| **Windows**       | `MM3A-Studio-v1.0.0-x64-setup.exe` / `.msi` | 支持 USB-C 与蓝牙双连接，内置应用内自动更新、开机自启与托盘快捷浮窗                                                                        |
+| **Linux**         | `.deb` / `.rpm` / `.AppImage`               | 安装包自动配置免管理员 USB 权限，开箱即用，支持桌面全局快捷键                                                                              |
+| **Android**       | `MM3A-Studio-v1.0.0-arm64-v8a.apk`          | 支持蓝牙无线与 USB-C 数据线直连（OTG），正式签名安装包，适配主流安卓手机                                                                   |
+| **iOS**           | `MM3A-Studio-v1.0.0-ios*.ipa`               | 纯蓝牙无线直连（无需数据线），支持使用个人免费 Apple ID 侧载安装，适配原生液态玻璃底栏                                                     |
+| **命令行（CLI）** | `mm3a-cli-v1.0.0-<target>.tar.gz` / `.zip`  | 支持脚本自动化与标准 JSON 输出，轻松接入 Raycast、Alfred 与 Stream Deck                                                                    |
+
+### 各平台支持与验证状态
+
+| 平台                      | 验证状态                   | 说明                                         |
+| :------------------------ | :------------------------- | :------------------------------------------- |
+| **macOS (Apple Silicon)** | 已实机验证                 | 实体 MM3A 已验证 USB、蓝牙与自定义固件升级   |
+| **Android (ARM64)**       | 已实机验证                 | 实体 MM3A 已验证蓝牙、USB-C 与自定义固件升级 |
+| **iOS (侧载)**            | 模拟器与 CI 验证           | 个人签名侧载可用，欢迎真机蓝牙体验反馈       |
+| **Windows (x64)**         | CI 打包构建 / 欢迎实机反馈 | 自动构建与基础测试通过，待更多真机覆盖       |
+| **Linux (x64)**           | CI 打包构建 / 欢迎实机反馈 | 自动构建与基础测试通过，待更多发行版覆盖     |
+| **命令行 (CLI)**          | macOS 已实机验证           | Windows 与 Linux 已通过 CI 打包构建          |
+
+### 两种使用方式（10 秒选好不纠结）
+
+- **零门槛直接用（推荐新手）**：装好软件，连上 USB-C 线或蓝牙打开即用——不改动音箱固件，即可直接控制音箱、使用 8 段调音与自动拟合、安全试听水月雨社区方案并向 AI 声学顾问咨询。
+- **无线解锁完全体（进阶推荐）**：在应用内打开「固件升级向导」，按指引拔掉 USB-C 线、通过纯蓝牙无线升级：
+  - **`v2-lite`（纯净防爆音）**：切源软静音过渡消除切换爆音与电流声、恢复电脑键盘原生系统音量键、5 路输入一键直切。
+  - **`v2-full`（旗舰全能）**：包含 `v2-lite` 全部能力，并解锁 18 段硬件调音（调音实时试听走内存，不损耗音箱存储芯片寿命）、0.05 dB 超精细左右声道平衡、单声道监听、指示灯调暗/熄灯与蓝牙游戏低延迟。
+  - 随时可在应用内通过纯蓝牙一键无损恢复水月雨原厂固件。
+
+---
+
+## 📸 真实界面一览
+
+### 18 段硬件调音台、自动拟合与水月雨社区
+
+<p align="center">
+  <img src="docs/assets/showcase/peq-18band-workbench.webp" alt="18 段硬件调音台、自动拟合与水月雨社区" width="100%" />
+</p>
+
+### iPhone 与 Android 随手掌控
+
+<p align="center">
+  <img src="docs/assets/showcase/mobile-ios-showcase.webp" alt="iPhone 与 Android 移动端界面展示" width="100%" />
+</p>
+
+### 桌面状态栏快捷浮窗与伴听伙伴
+
+<p align="center">
+  <img src="docs/assets/showcase/desktop-ecosystem-showcase.webp" alt="桌面状态栏快捷浮窗、伴听伙伴与 Android 界面展示" width="100%" />
+</p>
+
+---
+
+## 🛡️ 为什么用起来更省心？
+
+- **轻巧流畅，后台无感**：桌面端常驻后台几乎零耗电，打开软件即可快速连上音箱，实时拖动 18 段调音曲线跟手顺滑；支持 macOS 原生液态玻璃与一键纯净监听模式，手机端同样轻盈省电。
+- **安全防变砖护栏**：无线升级前自动检查连接环境，自动拦截 AUX 模式或插着 USB 线刷机的风险；调音内置防削波预增益与高音分频安全护栏，防止误调损伤单元；每版固件均经离线防变砖模拟验证，并支持随时纯蓝牙一键恢复原厂固件。
+- **AI 只出主意、绝不乱改音箱**：内置只读声学顾问支持 OpenAI、Anthropic、Gemini 与本地模型，帮你读懂频响曲线、排查人声发闷或低频轰头并给出调音建议；从架构上物理隔绝硬件写入权限，绝不会擅自改动你的音箱。
+- **100% 开源免费、零广告零遥测**：登录凭据与 API Key 仅加密保存在你本机的系统钥匙串中，绝不上传第三方；社区调音试听退出即 100% 还原原配置；诚实呈现硬件真实能力，绝不提供虚假开关。（本项目为独立开源社区作品，与水月雨官方无隶属关系。）
+
+---
+
+## ☕ 赞赏与支持
+
+<div align="center">
+
+如果 **MM3A Studio** 改善了你的桌面听音体验、帮你摆脱了切源爆音与音量调节的困扰，欢迎点击右上角 **⭐ Star** 支持项目，或者扫码请作者喝杯咖啡。
+
+所有代码、免费软件安装包、无线固件工具与文档**永久开源免费、无付费墙、零广告零遥测**。
+
+<br />
+
+<img src="docs/assets/sponsor/wechat-reward.jpg" alt="微信赞赏码" width="220" />
+
+<p><sub>微信扫码赞赏 · 感谢每一位开源同行者与声学发烧友的支持</sub></p>
+
+</div>
+
+---
+
+## 🛠️ 面向开发者：技术架构、校验与文档导航
+
+> 以下内容面向开源贡献者、安全审计与固件研究者；日常使用音箱无需了解这些底层细节。
+
+<details>
+<summary><strong>展开系统架构图与技术栈（Rust · Tauri 2 · Svelte 5 · 自定义固件工具链）</strong></summary>
+
+<br />
+
+核心引擎基于 **Rust Edition 2024**（全仓开启 `unsafe_code = "forbid"` 与零 `unwrap()`/`panic!`），前端采用 **Tauri 2 + Svelte 5**，自定义固件工具链针对 **BT8961B（RV32IMC）+ 双 ACM8625S** 实现离线补丁构建与 Unicorn 指令级防变砖仿真门禁；仓库绝不包含任何官方专有二进制镜像（`*.fot` / `*.bin` / `*.elf`）。
+
+```mermaid
+flowchart LR
+  subgraph UI["全端界面层 (Tauri 2 + Svelte 5)"]
+    Main["桌面主控台 (main)"]
+    Tray["托盘快捷浮窗 (popover)"]
+    Mascot["透明伴听桌宠 (mascot)"]
+    Mobile["iOS / Android 移动工作台"]
+    CLI["mm3a-cli (--json)"]
+  end
+
+  subgraph Core["Rust Edition 2024 核心引擎 (零 unsafe / 零 panic)"]
+    Daemon["mm3a-daemon (单拥有者连接仲裁)"]
+    Engine["mm3a-core (双轨 DeviceCapabilities 状态机)"]
+    Proto["mm3a-protocol & mm3a-fot (纯协议与补丁校验)"]
+    Hub["mm3a-community (Hub 试听安全沙盒)"]
+    AI["mm3a-ai (物理只读声学防火墙)"]
+    Store["mm3a-storage (SQLite WAL + 系统钥匙串)"]
+  end
+
+  subgraph Hardware["MOONDROP MM3A 硬件层 (BT8961B + 双 ACM8625S)"]
+    HID["USB-C HID / UAC1"]
+    BLE["BLE GATT (GAIA / 安全无线 OTA)"]
+    FW["原厂固件或自定义固件 v2"]
+  end
+
+  Main --> Engine
+  Tray --> Engine
+  Mascot --> Engine
+  Mobile --> Engine
+  CLI --> Daemon
+  Daemon --> Engine
+  Engine --> Proto
+  Engine --> Hub
+  Engine --> AI
+  Engine --> Store
+  Proto --> HID
+  Proto --> BLE
+  HID --> FW
+  BLE --> FW
+```
+
+</details>
+
+<details>
+<summary><strong>展开安装包密码学验签命令（Sigstore / SLSA · v1.0.0）</strong></summary>
+
+<br />
+
+全部 GitHub Releases 发行包、`latest.json` 与 `SHA256SUMS.txt` 均附带 **GitHub Sigstore / SLSA 构建证明**，可使用官方 `gh` 一键验真：
+
+```bash
+gh attestation verify MM3A-Studio-v1.0.0-aarch64.dmg -R awsl1414/mm3a-studio
+gh attestation verify SHA256SUMS.txt -R awsl1414/mm3a-studio
+```
+
+桌面端内置基于 `tauri-plugin-updater` 的 **Ed25519 Minisign 验签自升级**（支持 `Stable` / `Pre-release` 双轨切换），并在无线固件升级期间自动硬拦截更新安装与重启。完整签名与验签速查见 [docs/RELEASE_SIGNING.md](./docs/RELEASE_SIGNING.md)。
+
+</details>
+
+<details>
+<summary><strong>展开本地开发构建与验证命令</strong></summary>
+
+<br />
+
+```bash
+# 安装 Node 工具链（pnpm + rulesync + openspec + biome）
+pnpm install
+
+# 安装 Python Unicorn 离线仿真依赖（独立 .venv）
+uv sync --group sim
+
+# 同步多 Agent 规则、技能与钩子（严禁手改生成目录）
+make sync
+
+# 一站式并行验证门禁
+make verify
+
+# 按域快速验证
+node scripts/verify.mjs --only agents     # rulesync 零漂移与健康度
+node scripts/verify.mjs --only spec       # OpenSpec 严格校验
+node scripts/verify.mjs --only api        # OpenAPI / JSON Schema 不变量
+node scripts/verify.mjs --only rust       # Cargo workspace (fmt/clippy/test)
+node scripts/verify.mjs --only web        # Biome + svelte-check + Vitest + dist 纯净度
+node scripts/verify.mjs --only firmware   # 固件工具 + Profile + Unicorn + 跨语言互验
+```
+
+</details>
+
+### 开发者文档导航
+
+| 文档                                                                           | 内容职责                                                          |
+| :----------------------------------------------------------------------------- | :---------------------------------------------------------------- |
+| [docs/ARCHITECTURE.md](./docs/ARCHITECTURE.md)                                 | Monorepo 分层、三窗口架构、传输仲裁与可靠性设计                   |
+| [docs/HARDWARE_PROTOCOL_SPEC.md](./docs/HARDWARE_PROTOCOL_SPEC.md)             | 硬件 BOM、`.fot` 容器、HID / UAC1 / BLE GAIA 协议与勘误唯一真相源 |
+| [docs/FEATURE_TREE.md](./docs/FEATURE_TREE.md)                                 | 全 5 平台功能树、双轨能力矩阵与显式非目标                         |
+| [docs/ROADMAP.md](./docs/ROADMAP.md)                                           | 分阶段里程碑与真机验证关口                                        |
+| [docs/MOONDROP_COMMUNITY_API.md](./docs/MOONDROP_COMMUNITY_API.md)             | 水月雨官方社区 API 契约与多区域端点说明                           |
+| [docs/REAL_DEVICE_VERIFICATION_SOP.md](./docs/REAL_DEVICE_VERIFICATION_SOP.md) | 实体 MM3A 音箱物理验证 SOP 与双向回滚签收流程                     |
+| [docs/RELEASE_SIGNING.md](./docs/RELEASE_SIGNING.md)                           | 全端签名状态、SLSA 构建证明验签命令与维护者指南                   |
+| [CONTRIBUTING.md](./CONTRIBUTING.md)                                           | 贡献指南、开发流程与提交验证门禁                                  |
+| [SECURITY.md](./SECURITY.md)                                                   | 硬件安全边界、OTA 防护与安全漏洞私密报告指引                      |
+| [CHANGELOG.md](./CHANGELOG.md)                                                 | 版本发布历史与完整变更记录                                        |
+
+<div align="center">
+  <sub>Licensed under the <strong>MIT License</strong> · 独立开源社区项目，与水月雨（MOONDROP）官方无隶属或背书关系，所有产品名与商标归各自权利人所有。</sub>
+</div>

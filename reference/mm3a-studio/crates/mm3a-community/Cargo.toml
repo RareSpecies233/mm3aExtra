@@ -1,0 +1,34 @@
+[package]
+name = "mm3a-community"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+authors.workspace = true
+repository.workspace = true
+description = "API-First 的 MOONDROP Hub 固件目录、社区 PEQ、频响曲线与账号认证模型库"
+
+[features]
+default = ["client"]
+client = ["dep:reqwest", "dep:rustls", "dep:tokio", "dep:webpki-roots"]
+schemars = ["dep:schemars"]
+
+[dependencies]
+mm3a-protocol.workspace = true
+reqwest = { workspace = true, optional = true }
+schemars = { workspace = true, optional = true }
+serde.workspace = true
+serde_json.workspace = true
+thiserror.workspace = true
+tokio = { workspace = true, optional = true }
+
+[target.'cfg(target_os = "android")'.dependencies]
+rustls = { workspace = true, optional = true }
+webpki-roots = { workspace = true, optional = true }
+
+[dev-dependencies]
+rustls.workspace = true
+tokio = { workspace = true, features = ["macros", "rt-multi-thread", "net", "io-util"] }
+webpki-roots.workspace = true
+
+[lints]
+workspace = true

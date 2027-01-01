@@ -1,0 +1,1127 @@
+@import "tailwindcss";
+@import "./lib/liquid-glass.css";
+
+@theme {
+  /* 默认亮色「樱羽晴空」Apple 分组画布 3 层景深令牌（冷启动首帧零暗色闪烁，全表面 WCAG AA 验算） */
+  --color-studio-bg: #f2f2f7;
+  --color-studio-surface: #f5f6fa;
+  --color-studio-panel: #ffffff;
+  --color-studio-elevated: #e5e7ef;
+  --color-studio-border: #d5d9e4;
+  --color-studio-border-soft: #e8ebf2;
+  --color-studio-ink: #111318;
+  --color-studio-muted: #4a5162;
+  --color-studio-subtle: #5c6478;
+  --color-studio-disabled: #5c6478;
+  --color-studio-on-accent: #ffffff;
+
+  --color-accent-amber: #c83e14;
+  --color-accent-cyan: #0062d1;
+  --color-accent-emerald: #047252;
+  --color-accent-rose: #d9305e;
+
+  --color-led-bt: #3b82f6;
+  --color-led-usb: #f8fafc;
+  --color-led-aux: #22c55e;
+  --color-led-opt: #ef4444;
+  --color-led-coax: #eab308;
+
+  --font-sans:
+    "Inter", "Noto Sans CJK SC", "Source Han Sans SC", "WenQuanYi Micro Hei", "PingFang SC",
+    "Noto Sans SC", "Microsoft YaHei", system-ui, sans-serif;
+  --font-mono:
+    "JetBrains Mono", "Fira Code", "Noto Sans Mono", "DejaVu Sans Mono", ui-monospace,
+    SFMono-Regular, Menlo, monospace;
+}
+
+:root {
+  color-scheme: light;
+  /* 统一动效曲线令牌（严格遵循 improve-animations 强 ease-out / ease-in-out / 弹性微弹规范） */
+  --ease-out-strong: cubic-bezier(0.23, 1, 0.32, 1);
+  --ease-in-out-strong: cubic-bezier(0.77, 0, 0.175, 1);
+  --ease-spring-pop: cubic-bezier(0.34, 1.4, 0.64, 1);
+  /* 5 级同心圆角语义令牌（桌面默认；移动形态与窄视口自动切换为连续大圆角） */
+  --studio-radius-sheet: 26px;
+  --studio-radius-card: 22px;
+  --studio-radius-inner: 16px;
+  --studio-radius-control: 12px;
+  --studio-radius-pill: 9999px;
+  --eq-curve-original: #d96b12;
+  --eq-curve-equalized: var(--color-accent-cyan);
+  --eq-curve-peq: var(--color-studio-muted);
+  --eq-curve-target: var(--color-accent-emerald);
+  --eq-curve-stash: #7c3aed;
+  --studio-card-border: color-mix(in oklab, var(--color-studio-ink) 6.5%, transparent);
+  --studio-card-border-soft: color-mix(in oklab, var(--color-studio-ink) 5%, transparent);
+  --studio-card-shadow: 0 1px 2px rgba(17, 19, 24, 0.03), 0 8px 24px -16px rgba(17, 19, 24, 0.09);
+  --studio-tray-bg: color-mix(in oklab, #f2f2f7 95%, transparent);
+}
+
+:root[data-form-factor="mobile"] {
+  --studio-radius-sheet: 34px;
+  --studio-radius-card: 26px;
+  --studio-radius-inner: 18px;
+  --studio-radius-control: 14px;
+  --studio-radius-pill: 9999px;
+}
+
+@media (max-width: 767px) {
+  :root:not([data-form-factor="desktop"]) {
+    --studio-radius-sheet: 34px;
+    --studio-radius-card: 26px;
+    --studio-radius-inner: 18px;
+    --studio-radius-control: 14px;
+    --studio-radius-pill: 9999px;
+  }
+}
+
+:root[lang="en-US"] {
+  --font-sans:
+    "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, system-ui, sans-serif;
+}
+
+/* 预留日文字体回退栈（未来开放 ja-JP 时即刻生效） */
+:root[lang="ja-JP"] {
+  --font-sans:
+    "Inter", "Noto Sans CJK JP", "Hiragino Sans", "Noto Sans JP", "Yu Gothic UI", system-ui,
+    sans-serif;
+}
+
+/* 暗色系统冷启动零闪烁预对齐（仅在脚本尚未写入 data-scheme 前生效） */
+@media (prefers-color-scheme: dark) {
+  :root:not([data-scheme]) {
+    color-scheme: dark;
+    --color-studio-bg: #0e0c14;
+    --color-studio-surface: #231f30;
+    --color-studio-panel: #191622;
+    --color-studio-elevated: #2e293f;
+    --color-studio-border: #3d3652;
+    --color-studio-border-soft: #2a2539;
+    --color-studio-ink: #f7f3fa;
+    --color-studio-muted: #c4bad4;
+    --color-studio-subtle: #a599ba;
+    --color-studio-disabled: #9a8eb0;
+    --color-studio-on-accent: #0e0c14;
+
+    --color-accent-amber: #f59e4b;
+    --color-accent-cyan: #67d5f7;
+    --color-accent-emerald: #34d399;
+    --color-accent-rose: #f4729b;
+
+    --eq-curve-original: #f59e4b;
+    --eq-curve-stash: #c084fc;
+    --studio-card-border: color-mix(in oklab, #ffffff 8.5%, transparent);
+    --studio-card-border-soft: color-mix(in oklab, #ffffff 6%, transparent);
+    --studio-card-shadow:
+      inset 0 1px 0 0 rgba(255, 255, 255, 0.06), 0 10px 26px -16px rgba(0, 0, 0, 0.65);
+    --studio-tray-bg: color-mix(in oklab, #14111d 95%, transparent);
+  }
+}
+
+/* 通用暗色极性基底令牌：确保任意主题或无 data-theme 时 data-scheme="dark" 恒为高对比深色表面 */
+:root[data-scheme="dark"] {
+  color-scheme: dark;
+  --color-studio-bg: #0e0c14;
+  --color-studio-surface: #231f30;
+  --color-studio-panel: #191622;
+  --color-studio-elevated: #2e293f;
+  --color-studio-border: #3d3652;
+  --color-studio-border-soft: #2a2539;
+  --color-studio-ink: #f7f3fa;
+  --color-studio-muted: #c4bad4;
+  --color-studio-subtle: #a599ba;
+  --color-studio-disabled: #9a8eb0;
+  --color-studio-on-accent: #0e0c14;
+
+  --color-accent-amber: #f59e4b;
+  --color-accent-cyan: #67d5f7;
+  --color-accent-emerald: #34d399;
+  --color-accent-rose: #f4729b;
+
+  --eq-curve-original: #f59e4b;
+  --eq-curve-stash: #c084fc;
+  --studio-card-border: color-mix(in oklab, #ffffff 8.5%, transparent);
+  --studio-card-border-soft: color-mix(in oklab, #ffffff 6%, transparent);
+  --studio-card-shadow:
+    inset 0 1px 0 0 rgba(255, 255, 255, 0.06), 0 10px 26px -16px rgba(0, 0, 0, 0.65);
+  --studio-tray-bg: color-mix(in oklab, #14111d 95%, transparent);
+}
+
+/* ==========================================================================
+ * 正交双维度配色矩阵：Theme Family (`data-theme`) × Appearance Polarity (`data-scheme`)
+ * 3 内置主题家族 × 浅色/深色双版本（6 套独立精调语义色卡，WCAG AA+ 验算）
+ * ========================================================================== */
+
+/* 1a. 樱羽晴空 · 晴空樱白（sakura-sky × light） */
+:root[data-theme="sakura-sky"][data-scheme="light"] {
+  color-scheme: light;
+  --color-studio-bg: #f2f2f7;
+  --color-studio-surface: #f5f6fa;
+  --color-studio-panel: #ffffff;
+  --color-studio-elevated: #e5e7ef;
+  --color-studio-border: #d5d9e4;
+  --color-studio-border-soft: #e8ebf2;
+  --color-studio-ink: #111318;
+  --color-studio-muted: #4a5162;
+  --color-studio-subtle: #5c6478;
+  --color-studio-disabled: #5c6478;
+  --color-studio-on-accent: #ffffff;
+
+  --color-accent-amber: #c83e14;
+  --color-accent-cyan: #0062d1;
+  --color-accent-emerald: #047252;
+  --color-accent-rose: #d9305e;
+
+  --eq-curve-original: #d96b12;
+  --eq-curve-equalized: var(--color-accent-cyan);
+  --eq-curve-peq: var(--color-studio-muted);
+  --eq-curve-target: var(--color-accent-emerald);
+  --eq-curve-stash: #7c3aed;
+  --studio-card-border: color-mix(in oklab, var(--color-studio-ink) 6.5%, transparent);
+  --studio-card-border-soft: color-mix(in oklab, var(--color-studio-ink) 5%, transparent);
+  --studio-card-shadow: 0 1px 2px rgba(17, 19, 24, 0.03), 0 8px 24px -16px rgba(17, 19, 24, 0.09);
+  --studio-tray-bg: color-mix(in oklab, #f2f2f7 95%, transparent);
+}
+
+/* 1b. 樱羽晴空 · 夜樱星岚（sakura-sky × dark） */
+:root[data-theme="sakura-sky"][data-scheme="dark"] {
+  color-scheme: dark;
+  --color-studio-bg: #0e0c14;
+  --color-studio-surface: #231f30;
+  --color-studio-panel: #191622;
+  --color-studio-elevated: #2e293f;
+  --color-studio-border: #3d3652;
+  --color-studio-border-soft: #2a2539;
+  --color-studio-ink: #f7f3fa;
+  --color-studio-muted: #c4bad4;
+  --color-studio-subtle: #a599ba;
+  --color-studio-disabled: #9a8eb0;
+  --color-studio-on-accent: #0e0c14;
+
+  --color-accent-amber: #f59e4b;
+  --color-accent-cyan: #67d5f7;
+  --color-accent-emerald: #34d399;
+  --color-accent-rose: #f4729b;
+
+  --eq-curve-original: #f59e4b;
+  --eq-curve-equalized: var(--color-accent-cyan);
+  --eq-curve-peq: var(--color-studio-muted);
+  --eq-curve-target: var(--color-accent-emerald);
+  --eq-curve-stash: #d8b4fe;
+  --studio-card-border: color-mix(in oklab, #ffffff 8.5%, transparent);
+  --studio-card-border-soft: color-mix(in oklab, #ffffff 6%, transparent);
+  --studio-card-shadow:
+    inset 0 1px 0 0 rgba(255, 255, 255, 0.06), 0 10px 26px -16px rgba(4, 2, 10, 0.68);
+  --studio-tray-bg: color-mix(in oklab, #14111d 95%, transparent);
+}
+
+/* 2a. 星月监听 · 晨星监听（starlight-monitor × light） */
+:root[data-theme="starlight-monitor"][data-scheme="light"] {
+  color-scheme: light;
+  --color-studio-bg: #f1f4f9;
+  --color-studio-surface: #eef2f7;
+  --color-studio-panel: #ffffff;
+  --color-studio-elevated: #e2e8f2;
+  --color-studio-border: #cfd8e6;
+  --color-studio-border-soft: #e3e9f2;
+  --color-studio-ink: #0f172a;
+  --color-studio-muted: #475569;
+  --color-studio-subtle: #59677c;
+  --color-studio-disabled: #59677c;
+  --color-studio-on-accent: #ffffff;
+
+  --color-accent-amber: #d97706;
+  --color-accent-cyan: #155eef;
+  --color-accent-emerald: #047857;
+  --color-accent-rose: #0284c7;
+
+  --eq-curve-original: #d97706;
+  --eq-curve-equalized: var(--color-accent-cyan);
+  --eq-curve-peq: var(--color-studio-muted);
+  --eq-curve-target: var(--color-accent-emerald);
+  --eq-curve-stash: #4f46e5;
+  --studio-card-border: color-mix(in oklab, var(--color-studio-ink) 7%, transparent);
+  --studio-card-border-soft: color-mix(in oklab, var(--color-studio-ink) 5%, transparent);
+  --studio-card-shadow: 0 1px 2px rgba(15, 23, 42, 0.03), 0 8px 24px -16px rgba(15, 23, 42, 0.09);
+  --studio-tray-bg: color-mix(in oklab, #f1f4f9 95%, transparent);
+}
+
+/* 2b. 星月监听 · 星月暗房（starlight-monitor × dark） */
+:root[data-theme="starlight-monitor"][data-scheme="dark"] {
+  color-scheme: dark;
+  --color-studio-bg: #0b0c10;
+  --color-studio-surface: #22252f;
+  --color-studio-panel: #181a21;
+  --color-studio-elevated: #2e3240;
+  --color-studio-border: #363b4b;
+  --color-studio-border-soft: #262a36;
+  --color-studio-ink: #f3f5fa;
+  --color-studio-muted: #b4bcd0;
+  --color-studio-subtle: #96a0b8;
+  --color-studio-disabled: #919bb3;
+  --color-studio-on-accent: #0b0c10;
+
+  --color-accent-amber: #f0a83a;
+  --color-accent-cyan: #54bbf0;
+  --color-accent-emerald: #34d399;
+  --color-accent-rose: #ee74a0;
+
+  --eq-curve-original: #f0a83a;
+  --eq-curve-equalized: var(--color-accent-cyan);
+  --eq-curve-peq: var(--color-studio-muted);
+  --eq-curve-target: var(--color-accent-emerald);
+  --eq-curve-stash: #c084fc;
+  --studio-card-border: color-mix(in oklab, #ffffff 8.5%, transparent);
+  --studio-card-border-soft: color-mix(in oklab, #ffffff 6%, transparent);
+  --studio-card-shadow:
+    inset 0 1px 0 0 rgba(255, 255, 255, 0.06), 0 10px 26px -16px rgba(0, 0, 0, 0.65);
+  --studio-tray-bg: color-mix(in oklab, #111318 95%, transparent);
+}
+
+/* 3a. VDSF 超频 · 白昼超频（vdsf-overdrive × light） */
+:root[data-theme="vdsf-overdrive"][data-scheme="light"] {
+  color-scheme: light;
+  --color-studio-bg: #f4f1fb;
+  --color-studio-surface: #ede8f8;
+  --color-studio-panel: #ffffff;
+  --color-studio-elevated: #e2daf4;
+  --color-studio-border: #cfc4ea;
+  --color-studio-border-soft: #e3dcf4;
+  --color-studio-ink: #161029;
+  --color-studio-muted: #4e436b;
+  --color-studio-subtle: #605382;
+  --color-studio-disabled: #605382;
+  --color-studio-on-accent: #ffffff;
+
+  --color-accent-amber: #9333ea;
+  --color-accent-cyan: #0891b2;
+  --color-accent-emerald: #047857;
+  --color-accent-rose: #e11d48;
+
+  --eq-curve-original: #ea580c;
+  --eq-curve-equalized: var(--color-accent-cyan);
+  --eq-curve-peq: var(--color-studio-muted);
+  --eq-curve-target: var(--color-accent-emerald);
+  --eq-curve-stash: var(--color-accent-amber);
+  --studio-card-border: color-mix(in oklab, var(--color-studio-ink) 7%, transparent);
+  --studio-card-border-soft: color-mix(in oklab, var(--color-studio-ink) 5%, transparent);
+  --studio-card-shadow: 0 1px 2px rgba(22, 16, 41, 0.03), 0 8px 24px -16px rgba(147, 51, 234, 0.14);
+  --studio-tray-bg: color-mix(in oklab, #f4f1fb 95%, transparent);
+}
+
+/* 3b. VDSF 超频 · 暗夜超频（vdsf-overdrive × dark） */
+:root[data-theme="vdsf-overdrive"][data-scheme="dark"] {
+  color-scheme: dark;
+  --color-studio-bg: #0c081a;
+  --color-studio-surface: #231b3d;
+  --color-studio-panel: #17122b;
+  --color-studio-elevated: #2f2552;
+  --color-studio-border: #433573;
+  --color-studio-border-soft: #2c224d;
+  --color-studio-ink: #f7f3ff;
+  --color-studio-muted: #c8baeb;
+  --color-studio-subtle: #ab9bd6;
+  --color-studio-disabled: #9a8ac8;
+  --color-studio-on-accent: #0c081a;
+
+  --color-accent-amber: #fbbf24;
+  --color-accent-cyan: #22d3ee;
+  --color-accent-emerald: #34d399;
+  --color-accent-rose: #e879f9;
+
+  --eq-curve-original: #fb923c;
+  --eq-curve-equalized: var(--color-accent-cyan);
+  --eq-curve-peq: var(--color-studio-muted);
+  --eq-curve-target: var(--color-accent-emerald);
+  --eq-curve-stash: var(--color-accent-rose);
+  --studio-card-border: color-mix(in oklab, #ffffff 9%, transparent);
+  --studio-card-border-soft: color-mix(in oklab, #ffffff 6%, transparent);
+  --studio-card-shadow:
+    inset 0 1px 0 0 rgba(255, 255, 255, 0.06), 0 12px 28px -16px rgba(3, 1, 10, 0.72);
+  --studio-tray-bg: color-mix(in oklab, #0f0b1d 95%, transparent);
+}
+
+@layer base {
+  html,
+  body {
+    height: 100%;
+    font-family: var(--font-sans);
+  }
+
+  * {
+    border-color: var(--color-studio-border);
+  }
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+.studio-scroll-stable {
+  scrollbar-gutter: stable;
+}
+
+.safe-top {
+  padding-top: max(0.75rem, env(safe-area-inset-top));
+}
+
+.safe-bottom {
+  padding-bottom: max(0.375rem, env(safe-area-inset-bottom));
+}
+
+.safe-main-bottom {
+  padding-bottom: calc(5.25rem + env(safe-area-inset-bottom));
+}
+
+@media (min-width: 768px) {
+  .safe-main-bottom {
+    padding-bottom: 1.5rem;
+  }
+}
+
+@keyframes vdsf-ribbon-flow {
+  0% {
+    background-position: 0% 50%;
+  }
+  100% {
+    background-position: 200% 50%;
+  }
+}
+
+.vdsf-overdrive-ribbon {
+  background: linear-gradient(
+    90deg,
+    var(--color-accent-cyan),
+    var(--color-accent-amber),
+    var(--color-accent-rose),
+    var(--color-accent-cyan)
+  );
+  background-size: 200% 100%;
+  opacity: 0.78;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .vdsf-overdrive-ribbon:hover {
+    animation: vdsf-ribbon-flow 8s linear infinite;
+  }
+}
+
+/* ==========================================================================
+ * 统一骨架层景深、高对比托盘浮窗表面与语义禁用态（零低透明度灰糊）
+ * ========================================================================== */
+
+.studio-section-card {
+  border-color: var(--studio-card-border);
+  box-shadow: var(--studio-card-shadow);
+}
+
+.studio-section-card-subtle {
+  border-color: var(--studio-card-border-soft);
+}
+
+/* Android WebView（Chromium 145 Skia/GL）长滚动层瓦片撕裂与跨卡白框残影修复：
+ * 为常规尺寸卡片建立独立层叠与合成边界（显式跳过含数十条预设的超长社区外框，由内部名片横幅独立合成），
+ * 严限 :root[data-os="android"]，确保桌面端与 iOS 零额外合成层与零 LayoutCount 回归。 */
+:root[data-os="android"] .studio-section-card:not([data-testid="community-gallery-card"]),
+:root[data-os="android"] .studio-section-card-subtle {
+  isolation: isolate;
+  transform: translateZ(0);
+  backface-visibility: hidden;
+}
+
+:root[data-os="android"] [data-testid="community-account-banner"] {
+  transform: translateZ(0);
+  backface-visibility: hidden;
+}
+
+/* 托盘快捷浮窗专用高对比防雾表面（95%+ 实底，避免浅色壁纸透白导致文字对比度崩塌） */
+.studio-tray-surface {
+  background-color: var(--studio-tray-bg);
+  -webkit-backdrop-filter: blur(18px) saturate(145%);
+  backdrop-filter: blur(18px) saturate(145%);
+  box-shadow: inset 0 1px 0 0 color-mix(in oklab, #ffffff 78%, transparent);
+}
+
+:root[data-scheme="dark"] .studio-tray-surface {
+  box-shadow: inset 0 1px 0 0 color-mix(in oklab, #ffffff 10%, transparent);
+}
+
+/* 原生 macOS 液态玻璃生效时移除冗余 CSS backdrop-filter，杜绝双重模糊雾化，同时维持高对比实底 */
+:root[data-native-glass="1"] .studio-tray-surface {
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}
+
+:root[data-glass="off"] .studio-tray-surface {
+  background-color: var(--color-studio-surface);
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+  box-shadow: none;
+}
+
+@media (prefers-reduced-transparency: reduce) {
+  .studio-tray-surface {
+    background-color: var(--color-studio-surface);
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+}
+
+/* 仅真实 macOS Tauri Overlay 窗口启用顶栏移动态交通灯安全区（普通浏览器 14 视图 Δ = 0 px） */
+:root[data-macos-overlay="1"] .studio-macos-header-offset {
+  padding-top: 2.25rem;
+}
+
+@media (min-width: 768px) {
+  :root[data-macos-overlay="1"] .studio-macos-header-offset {
+    padding-top: max(0.75rem, env(safe-area-inset-top));
+  }
+}
+
+/* ==========================================================================
+ * 全应用统一高质感交互按钮与微动效令牌（严禁 transition: all，触感按压 scale(0.965) 140ms）
+ * ========================================================================== */
+
+.studio-btn-primary,
+.studio-btn-secondary,
+.studio-btn-glass,
+.studio-btn-danger {
+  position: relative;
+  overflow: hidden;
+  transition-property: transform, background-color, border-color, box-shadow, color;
+  transition-duration: 140ms;
+  transition-timing-function: var(--ease-out-strong);
+}
+
+.studio-btn-primary {
+  box-shadow:
+    inset 0 1px 0 0 color-mix(in oklab, #ffffff 34%, transparent),
+    0 6px 16px -8px color-mix(in oklab, var(--color-accent-amber) 58%, transparent);
+}
+
+.studio-btn-secondary {
+  box-shadow:
+    inset 0 1px 0 0 color-mix(in oklab, #ffffff 10%, transparent),
+    0 2px 8px -5px color-mix(in oklab, #02040a 35%, transparent);
+}
+
+.studio-btn-glass {
+  background-color: var(--lg-bg-pill);
+  background-image: linear-gradient(
+    170deg,
+    color-mix(in oklab, #ffffff 16%, transparent) 0%,
+    transparent 56%
+  );
+  border-color: var(--lg-border-edge);
+  box-shadow:
+    inset 0 1px 0 0 var(--lg-border-top),
+    0 4px 12px -6px color-mix(in oklab, #02040a 38%, transparent);
+}
+
+.studio-btn-danger {
+  box-shadow:
+    inset 0 1px 0 0 color-mix(in oklab, #ffffff 22%, transparent),
+    0 6px 16px -10px color-mix(in oklab, var(--color-accent-rose) 55%, transparent);
+}
+
+.studio-btn-primary:disabled,
+.studio-btn-secondary:disabled,
+.studio-btn-glass:disabled,
+.studio-btn-danger:disabled {
+  box-shadow: none;
+  background-image: none;
+}
+
+.studio-btn-primary:not(:disabled):active,
+.studio-btn-secondary:not(:disabled):active,
+.studio-btn-glass:not(:disabled):active,
+.studio-btn-danger:not(:disabled):active {
+  transform: scale(0.965);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .studio-btn-primary:not(:disabled):hover {
+    background-image: linear-gradient(
+      125deg,
+      color-mix(in oklab, #ffffff 24%, transparent) 0%,
+      transparent 48%,
+      color-mix(in oklab, #ffffff 12%, transparent) 100%
+    );
+    box-shadow:
+      inset 0 1px 0 0 color-mix(in oklab, #ffffff 50%, transparent),
+      0 10px 22px -10px color-mix(in oklab, var(--color-accent-amber) 72%, transparent);
+  }
+
+  .studio-btn-secondary:not(:disabled):hover {
+    border-color: color-mix(in oklab, var(--color-studio-muted) 52%, var(--color-studio-border));
+    box-shadow:
+      inset 0 1px 0 0 color-mix(in oklab, #ffffff 22%, transparent),
+      0 6px 14px -8px color-mix(in oklab, #02040a 42%, transparent);
+  }
+
+  .studio-btn-glass:not(:disabled):hover {
+    border-color: var(--lg-border-top);
+    box-shadow:
+      inset 0 1px 0 0 var(--lg-border-top),
+      0 0 0 1px color-mix(in oklab, var(--lg-caustic-tint) 24%, transparent),
+      0 8px 18px -8px color-mix(in oklab, #02040a 46%, transparent);
+  }
+
+  .studio-btn-danger:not(:disabled):hover {
+    box-shadow:
+      inset 0 1px 0 0 color-mix(in oklab, #ffffff 32%, transparent),
+      0 8px 20px -10px color-mix(in oklab, var(--color-accent-rose) 68%, transparent);
+  }
+}
+
+/* 弹窗与切页微动效（严禁 scale(0)，统一从 0.95 柔和入场） */
+@keyframes studio-overlay-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes studio-modal-in {
+  from {
+    opacity: 0;
+    transform: scale(0.95);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+@keyframes studio-view-in {
+  from {
+    opacity: 0.92;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes mobile-tab-in {
+  from {
+    opacity: 0.9;
+    transform: translate3d(0, 3px, 0);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+.studio-modal-overlay {
+  animation: studio-overlay-in 180ms var(--ease-out-strong) both;
+}
+
+.studio-modal-panel {
+  transform-origin: center;
+  animation: studio-modal-in 220ms var(--ease-out-strong) both;
+}
+
+.studio-view-enter,
+.studio-view-panel-active {
+  animation: studio-view-in 90ms var(--ease-out-strong) both;
+}
+
+.mobile-tab-enter {
+  animation: mobile-tab-in 130ms var(--ease-out-strong) both;
+}
+
+/* iOS 26 / macOS 26 液态果冻开关（挂于全局以稳定匹配 bits-ui Switch.Root / Switch.Thumb） */
+.studio-jelly-switch {
+  transition-property: background-color, border-color, box-shadow;
+  transition-duration: 180ms;
+  transition-timing-function: var(--ease-out-strong);
+  box-shadow: inset 0 1px 2px color-mix(in oklab, #02040a 24%, transparent);
+}
+
+/* 亮色外观未选中轨道采用纯净冷灰且去除硬描边，对齐 iOS 26/27 开关观感 */
+:root[data-scheme="light"] .studio-jelly-switch[data-state="unchecked"]:not(:disabled),
+:root:not([data-scheme]) .studio-jelly-switch[data-state="unchecked"]:not(:disabled) {
+  border-color: transparent;
+  background-color: color-mix(in oklab, #787880 24%, var(--color-studio-panel));
+  box-shadow: inset 0 1px 2px color-mix(in oklab, #02040a 10%, transparent);
+}
+
+.studio-jelly-switch[data-state="checked"]:not(:disabled) {
+  box-shadow:
+    inset 0 1px 0 0 color-mix(in oklab, #ffffff 34%, transparent),
+    0 0 12px -2px color-mix(in oklab, var(--color-accent-amber) 62%, transparent);
+}
+
+.studio-jelly-switch .studio-jelly-thumb {
+  transform: translate3d(0, 0, 0) scale(1);
+  transform-origin: 25% 50%;
+  transition-property: transform, background-color, box-shadow;
+  transition-duration: 210ms;
+  transition-timing-function: var(--ease-spring-pop);
+  box-shadow:
+    inset 0 1px 1px 0 color-mix(in oklab, #ffffff 74%, transparent),
+    0 1.5px 4px -1px color-mix(in oklab, #02040a 52%, transparent);
+}
+
+.studio-jelly-switch .studio-jelly-thumb[data-state="checked"] {
+  transform: translate3d(16px, 0, 0) scale(1);
+  transform-origin: 75% 50%;
+}
+
+.studio-jelly-switch:disabled .studio-jelly-thumb {
+  box-shadow: none;
+}
+
+.studio-jelly-switch[data-jelly="1"]:not(:disabled) .studio-jelly-thumb {
+  transform: translate3d(0, 0, 0) scaleX(1.22) scaleY(0.92);
+}
+
+.studio-jelly-switch[data-jelly="1"]:not(:disabled) .studio-jelly-thumb[data-state="checked"] {
+  transform: translate3d(16px, 0, 0) scaleX(1.22) scaleY(0.92);
+}
+
+:root[data-motion-style="minimal"] .studio-jelly-switch,
+:root[data-motion-style="minimal"] .studio-jelly-switch .studio-jelly-thumb {
+  transition-duration: 0.01ms;
+}
+
+:root[data-motion-style="minimal"]
+  .studio-jelly-switch[data-jelly="1"]:not(:disabled)
+  .studio-jelly-thumb {
+  transform: translate3d(0, 0, 0) scale(1);
+}
+
+:root[data-motion-style="minimal"]
+  .studio-jelly-switch[data-jelly="1"]:not(:disabled)
+  .studio-jelly-thumb[data-state="checked"] {
+  transform: translate3d(16px, 0, 0) scale(1);
+}
+
+/* 统一键盘焦点环与语义禁用态原语 */
+.studio-focus-ring:focus-visible {
+  outline: 2px solid var(--color-accent-cyan);
+  outline-offset: 2px;
+}
+
+.studio-disabled-surface:disabled {
+  cursor: not-allowed;
+  border-color: var(--color-studio-border-soft);
+  background-color: color-mix(in oklab, var(--color-studio-surface) 74%, var(--color-studio-bg));
+  color: var(--color-studio-disabled);
+}
+
+.studio-disabled-accent:disabled {
+  cursor: not-allowed;
+  border-color: var(--color-studio-border);
+  background-color: var(--color-studio-elevated);
+  color: var(--color-studio-disabled);
+}
+
+.studio-disabled-input:disabled {
+  cursor: not-allowed;
+  border-style: dashed;
+  border-color: var(--color-studio-border);
+  background-color: color-mix(in oklab, var(--color-studio-bg) 82%, var(--color-studio-surface));
+  color: var(--color-studio-disabled);
+}
+
+/* LiquidCardSelector 卡片本体微触感（移除 background-color/color 过渡，避免切主题/关玻璃瞬间滞后闪白） */
+.studio-liquid-card {
+  transition-property: transform, border-color, box-shadow;
+  transition-duration: 140ms;
+  transition-timing-function: var(--ease-out-strong);
+}
+
+.studio-liquid-card:not(:disabled):active {
+  transform: scale(0.975);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .studio-liquid-card:not(:disabled):hover {
+    transform: translateY(-1px);
+  }
+
+  .studio-liquid-card:not(:disabled):active {
+    transform: scale(0.975);
+  }
+}
+
+/* 仅在卡片选择器滑移框未测量就绪时回退至卡片自身选中描边，避免与 .lg-card-thumb 叠出双橙色边框 */
+.lg-card-grid:not([data-has-thumb="1"])
+  .studio-liquid-card[data-selected="true"][data-accent="amber"] {
+  box-shadow:
+    inset 0 1px 0 0 color-mix(in oklab, #ffffff 34%, var(--color-accent-amber)),
+    0 0 0 1.5px color-mix(in oklab, var(--color-accent-amber) 56%, transparent),
+    0 10px 24px -14px color-mix(in oklab, var(--color-accent-amber) 38%, transparent);
+}
+
+.lg-card-grid:not([data-has-thumb="1"])
+  .studio-liquid-card[data-selected="true"][data-accent="cyan"] {
+  box-shadow:
+    inset 0 1px 0 0 color-mix(in oklab, #ffffff 34%, var(--color-accent-cyan)),
+    0 0 0 1.5px color-mix(in oklab, var(--color-accent-cyan) 56%, transparent),
+    0 10px 24px -14px color-mix(in oklab, var(--color-accent-cyan) 38%, transparent);
+}
+
+.lg-card-grid:not([data-has-thumb="1"])
+  .studio-liquid-card[data-selected="true"][data-accent="emerald"] {
+  box-shadow:
+    inset 0 1px 0 0 color-mix(in oklab, #ffffff 34%, var(--color-accent-emerald)),
+    0 0 0 1.5px color-mix(in oklab, var(--color-accent-emerald) 56%, transparent),
+    0 10px 24px -14px color-mix(in oklab, var(--color-accent-emerald) 38%, transparent);
+}
+
+@keyframes studio-check-pop {
+  0% {
+    opacity: 0;
+    transform: scale(0.84);
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+.studio-check-pop {
+  animation: studio-check-pop 220ms var(--ease-spring-pop);
+}
+
+/* 仅在用户显式选择精简瞬切（data-motion-style="minimal"）时收起全局 CSS 过渡与动效 */
+:root[data-motion-style="minimal"] *,
+:root[data-motion-style="minimal"] *::before,
+:root[data-motion-style="minimal"] *::after {
+  animation-duration: 0.01ms;
+  animation-iteration-count: 1;
+  transition-duration: 0.01ms;
+  scroll-behavior: auto;
+}
+
+:root[data-motion-style="minimal"] .vdsf-overdrive-ribbon,
+:root[data-motion-style="minimal"] .vdsf-overdrive-ribbon:hover,
+:root[data-motion-style="minimal"] .studio-view-enter,
+:root[data-motion-style="minimal"] .studio-view-panel-active,
+:root[data-motion-style="minimal"] .mobile-tab-enter,
+:root[data-motion-style="minimal"] .studio-modal-panel,
+:root[data-motion-style="minimal"] .studio-modal-overlay,
+:root[data-motion-style="minimal"] .studio-check-pop {
+  animation: none;
+}
+
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+::-webkit-scrollbar-thumb {
+  background: color-mix(in oklab, var(--color-studio-muted) 28%, transparent);
+  border-radius: 9999px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: color-mix(in oklab, var(--color-studio-muted) 48%, transparent);
+}
+
+input[type="range"].studio-fader {
+  --slider-accent: var(--color-accent-amber);
+  --slider-track: var(--color-studio-elevated);
+  --slider-fill-bg: var(--slider-track);
+  -webkit-appearance: none;
+  appearance: none;
+  height: 6px;
+  border-radius: 9999px;
+  background: var(--slider-fill-bg);
+  outline: none;
+}
+
+input[type="range"].studio-fader:focus-visible {
+  outline: 2px solid var(--color-accent-cyan);
+  outline-offset: 4px;
+}
+
+input[type="range"].studio-fader::-webkit-slider-runnable-track {
+  height: 6px;
+  border-radius: 9999px;
+  background: transparent;
+}
+
+input[type="range"].studio-fader::-moz-range-track {
+  height: 6px;
+  border-radius: 9999px;
+  background: transparent;
+}
+
+input[type="range"].studio-fader::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 18px;
+  height: 18px;
+  margin-top: -6px;
+  border-radius: 9999px;
+  background: radial-gradient(
+    circle at 34% 28%,
+    color-mix(in oklab, #ffffff 88%, var(--color-studio-surface)) 0%,
+    var(--color-studio-surface) 58%,
+    color-mix(in oklab, var(--slider-accent) 18%, var(--color-studio-surface)) 100%
+  );
+  border: 2px solid var(--slider-accent);
+  cursor: pointer;
+  box-shadow:
+    inset 0 1px 1.5px 0 color-mix(in oklab, #ffffff 74%, transparent),
+    0 2px 6px -2px color-mix(in oklab, #02040a 52%, transparent),
+    0 0 0 3px color-mix(in oklab, var(--slider-accent) 22%, transparent);
+  transition:
+    transform 140ms var(--ease-out-strong),
+    box-shadow 140ms var(--ease-out-strong),
+    border-color 140ms ease;
+}
+
+input[type="range"].studio-fader:disabled {
+  cursor: not-allowed;
+}
+
+input[type="range"].studio-fader:disabled::-webkit-slider-thumb {
+  cursor: not-allowed;
+  background: var(--color-studio-panel);
+  border-color: var(--color-studio-disabled);
+  box-shadow: none;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  input[type="range"].studio-fader:not(:disabled)::-webkit-slider-thumb:hover {
+    transform: scale(1.16);
+    box-shadow:
+      inset 0 1.5px 1.5px 0 color-mix(in oklab, #ffffff 86%, transparent),
+      0 4px 10px -2px color-mix(in oklab, #02040a 56%, transparent),
+      0 0 0 5px color-mix(in oklab, var(--slider-accent) 34%, transparent);
+  }
+}
+
+[data-ui-primitive="studio-slider"][data-dragging="true"]
+  input[type="range"].studio-fader:not(:disabled)::-webkit-slider-thumb {
+  transform: scale(1.16);
+  box-shadow:
+    inset 0 1.5px 2px 0 color-mix(in oklab, #ffffff 92%, transparent),
+    0 5px 14px -3px color-mix(in oklab, #02040a 62%, transparent),
+    0 0 0 6px color-mix(in oklab, var(--slider-accent) 42%, transparent);
+}
+
+input[type="range"].studio-fader::-moz-range-thumb {
+  width: 18px;
+  height: 18px;
+  border-radius: 9999px;
+  background: radial-gradient(
+    circle at 34% 28%,
+    color-mix(in oklab, #ffffff 88%, var(--color-studio-surface)) 0%,
+    var(--color-studio-surface) 58%,
+    color-mix(in oklab, var(--slider-accent) 18%, var(--color-studio-surface)) 100%
+  );
+  border: 2px solid var(--slider-accent);
+  cursor: pointer;
+  box-shadow:
+    inset 0 1px 1.5px 0 color-mix(in oklab, #ffffff 74%, transparent),
+    0 0 0 3px color-mix(in oklab, var(--slider-accent) 22%, transparent);
+  transition:
+    transform 140ms var(--ease-out-strong),
+    box-shadow 140ms var(--ease-out-strong);
+}
+
+input[type="range"].studio-fader:disabled::-moz-range-thumb {
+  cursor: not-allowed;
+  background: var(--color-studio-panel);
+  border-color: var(--color-studio-disabled);
+}
+
+[data-ui-primitive="studio-slider"][data-dragging="true"]
+  input[type="range"].studio-fader:not(:disabled)::-moz-range-thumb {
+  transform: scale(1.16);
+  box-shadow:
+    inset 0 1.5px 2px 0 color-mix(in oklab, #ffffff 92%, transparent),
+    0 0 0 6px color-mix(in oklab, var(--slider-accent) 42%, transparent);
+}
+
+@media (pointer: coarse) {
+  input[type="range"].studio-fader::-webkit-slider-thumb {
+    width: 22px;
+    height: 22px;
+    margin-top: -8px;
+  }
+
+  input[type="range"].studio-fader::-moz-range-thumb {
+    width: 22px;
+    height: 22px;
+  }
+
+  /* 防止 iOS WKWebView 在聚焦小于 16px 字号的输入框时自动缩放裁切页面 */
+  input:not([type="range"]):not([type="checkbox"]):not([type="radio"]):not([type="color"]),
+  textarea,
+  select {
+    font-size: max(16px, 1rem);
+  }
+}
+
+:root[data-form-factor="mobile"]
+  input:not([type="range"]):not([type="checkbox"]):not([type="radio"]):not([type="color"]),
+:root[data-form-factor="mobile"] textarea,
+:root[data-form-factor="mobile"] select {
+  font-size: max(16px, 1rem);
+}
+
+/* ==========================================================================
+ * 专业声学调音台与官方社区画廊专属样式（100% 语义变量驱动，适配全主题）
+ * ========================================================================== */
+
+@keyframes eq-pop {
+  0% {
+    transform: scale(1);
+  }
+  38% {
+    transform: scale(1.28);
+  }
+  72% {
+    transform: scale(0.92);
+  }
+  100% {
+    transform: scale(1);
+  }
+}
+
+@keyframes eq-dirty-pulse {
+  0%,
+  100% {
+    opacity: 1;
+    transform: scale(1);
+    box-shadow: 0 0 0 0 color-mix(in oklab, var(--color-accent-amber) 55%, transparent);
+  }
+  50% {
+    opacity: 0.72;
+    transform: scale(1.16);
+    box-shadow: 0 0 0 5px color-mix(in oklab, var(--color-accent-amber) 0%, transparent);
+  }
+}
+
+.eq-pop-active {
+  animation: eq-pop 340ms cubic-bezier(0.22, 1.28, 0.36, 1);
+}
+
+/* 仅在调音视图处于激活态时启用脉动动画，避免隐藏保活面板触发 WebKit 空闲重绘循环。 */
+.eq-dirty-dot-live {
+  animation: eq-dirty-pulse 2s ease-in-out infinite;
+}
+
+.eq-strip-scroll {
+  scrollbar-width: thin;
+  scrollbar-color: color-mix(in oklab, var(--color-studio-muted) 34%, transparent) transparent;
+  scroll-behavior: smooth;
+}
+
+.eq-strip-scroll::-webkit-scrollbar {
+  height: 5px;
+}
+
+.eq-strip-scroll::-webkit-scrollbar-thumb {
+  background: color-mix(in oklab, var(--color-studio-muted) 32%, transparent);
+  border-radius: 9999px;
+}
+
+.eq-strip-scroll::-webkit-scrollbar-thumb:hover {
+  background: color-mix(in oklab, var(--color-accent-cyan) 56%, transparent);
+}
+
+/* 竖向推子原生可访问输入覆盖层（视觉由自定义精准刻度轨道渲染，键盘/鼠标/触控全部原生准确） */
+input[type="range"].eq-v-fader-input {
+  -webkit-appearance: none;
+  appearance: none;
+  writing-mode: vertical-lr;
+  direction: rtl;
+  background: transparent;
+  cursor: ns-resize;
+  outline: none;
+}
+
+input[type="range"].eq-v-fader-input:disabled {
+  cursor: not-allowed;
+}
+
+input[type="range"].eq-v-fader-input::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 28px;
+  height: 20px;
+  background: transparent;
+  border: 0;
+}
+
+input[type="range"].eq-v-fader-input::-moz-range-thumb {
+  width: 28px;
+  height: 20px;
+  background: transparent;
+  border: 0;
+}
+
+.eq-fader-cap {
+  transition:
+    transform 120ms cubic-bezier(0.2, 0.8, 0.2, 1),
+    box-shadow 140ms ease,
+    border-color 140ms ease;
+}
+
+/* Tailwind v4 的 -translate-x-1/2 -translate-y-1/2 已生成独立 translate: -50% -50%，
+ * 此处严禁再叠加 transform: translate(-50%, -50%)，否则悬停/聚焦时会双重偏移脱离轨道。 */
+@media (hover: hover) and (pointer: fine) {
+  .eq-fader-slot:hover .eq-fader-cap {
+    transform: scale(1.08);
+    box-shadow: 0 0 0 4px color-mix(in oklab, var(--color-accent-cyan) 24%, transparent);
+  }
+}
+
+.eq-fader-slot:has(:focus-visible) .eq-fader-cap {
+  transform: scale(1.08);
+  box-shadow: 0 0 0 4px color-mix(in oklab, var(--color-accent-cyan) 24%, transparent);
+}
+
+.eq-fader-slot:has(:focus-visible) .eq-fader-track-ring {
+  outline: 2px solid var(--color-accent-cyan);
+  outline-offset: 2px;
+}
+
+.eq-chart-node {
+  transition:
+    opacity 180ms ease,
+    filter 180ms ease;
+}
+
+.eq-target-drawer {
+  transition:
+    opacity 200ms ease,
+    transform 200ms cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+/* 社区预设卡片离屏布局/绘制跳过：确保切回调音与社区时屏外卡片零布局与零光栅化开销 */
+[data-testid="community-preset-card"] {
+  content-visibility: auto;
+  contain-intrinsic-size: auto 310px;
+  contain: layout style paint;
+}
+
+:root[data-motion-style="minimal"] .eq-pop-active,
+:root[data-motion-style="minimal"] .eq-dirty-dot,
+:root[data-motion-style="minimal"] .eq-dirty-dot-live {
+  animation: none;
+}
+
+:root[data-motion-style="minimal"] .eq-strip-scroll {
+  scroll-behavior: auto;
+}
+
+:root[data-motion-style="minimal"] .eq-fader-cap,
+:root[data-motion-style="minimal"] .eq-chart-node,
+:root[data-motion-style="minimal"] .eq-target-drawer {
+  transition: none;
+}

@@ -1,0 +1,29 @@
+{
+  "$schema": "https://schema.tauri.app/config/2",
+  "app": {
+    "windows": [
+      {
+        "label": "main",
+        "title": "MM3A Studio — 水月雨有源监听中枢",
+        "url": "index.html",
+        "width": 1220,
+        "height": 780,
+        "minWidth": 920,
+        "minHeight": 620,
+        "center": true,
+        "resizable": true,
+        "visible": false,
+        "transparent": true,
+        "titleBarStyle": "Overlay",
+        "hiddenTitle": true
+      }
+    ]
+  },
+  "bundle": {
+    "macOS": {
+      "entitlements": "../../../packaging/macos/Entitlements.plist",
+      "infoPlist": "Info.macos.plist",
+      "minimumSystemVersion": "14.0"
+    }
+  }
+}

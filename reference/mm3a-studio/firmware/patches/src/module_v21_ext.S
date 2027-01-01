@@ -1,0 +1,308 @@
+/* 固件 v2.1 扩展：
+ * - .cave_c1_vu（C1 尾部）：v2_fill_vu_core（62 B）
+ * - .cave_c3_acm（C3 尾部）：v2_acm_be32（32 B）
+ * - .cave_c6_helpers（C6 尾部）：HID 0x3B VU/BT 遥测（调用 C9 共享 v2_fill_vu_14b）
+ * - .cave_c8（484 B）：v2_acm_p4、v2_acm_apply_bal_chip、v2_apply_mono_downmix（防爆音 mute/unmute）、
+ *   HID 0x3C BT 控制（含 persist）与 HID 0x3D 声学/调试路由
+ */
+#include "v2_common.inc"
+
+#ifdef V2_ENABLE_FULL
+
+.section .cave_c6_vu, "ax"
+
+/* 填充 8 B VU 核心 [L:u16, R:u16, avg:u16, sr:u8, clip:u8] 至 a0 */
+.globl v2_fill_vu_core
+v2_fill_vu_core:
+    c.lui a5, 0x14
+    lhu  a1, 0x366(a5)
+    lhu  a2, 0x36a(a5)
+    lhu  a3, 0x368(a5)
+    sh   a1, 0(a0)
+    sh   a2, 2(a0)
+    sh   a3, 4(a0)
+    lui  a5, SYS_HI
+    lbu  a4, SAMPLE_RATE_LO(a5)
+    sb   a4, 6(a0)
+    li   a5, 0xFDFF
+    sltu a1, a5, a1
+    sltu a2, a5, a2
+    c.slli a2, 1
+    c.or a1, a2
+    sb   a1, 7(a0)
+    ret
+
+/* HID 0x3B (VU_TELEMETRY, 只读, LEN=14，复用 v2_fill_vu_14b) */
+.globl v2_hid_3b_vu_telemetry
+v2_hid_3b_vu_telemetry:
+    c.li a1, 14
+    jal  ra, v2_hid_op
+    c.beqz a5, 1f
+    jal  ra, v2_fill_vu_14b
+    j    stock_hid_send
+1:
+    j    stock_hid_return
+
+.section .cave_c11_acm, "ax"
+
+/* ACM8625S 4 B 大端写寄存器（s3=chip, a1=reg, a2=val；返回 a1=reg+4） */
+.globl v2_acm_be32
+v2_acm_be32:
+    jalr t0, tp, 0x6e
+    c.mv s0, a1
+    c.mv s1, a2
+    addi s2, a1, 4
+1:
+    c.mv a0, s3
+    c.mv a1, s0
+    srli a2, s1, 24
+    jal  ra, stock_acm_i2c_write_reg
+    c.slli s1, 8
+    c.addi s0, 1
+    bne  s0, s2, 1b
+    c.mv a1, s0
+    jalr zero, tp, 0xb6
+
+.section .cave_c8, "ax"
+
+/* ACM8625S Page 04 切换（s3=chip） */
+.globl v2_acm_p4
+v2_acm_p4:
+    c.mv a0, s3
+    c.li a1, 0
+    c.li a2, 4
+    j    stock_acm_i2c_write_reg
+
+/* 单箱 0.05 dB 衰减（a0=chip, a1=steps 0..480；同步写 Ch1 0x7C 与 Ch2 0x80，严禁正增益） */
+.section .cave_c14_bal, "ax"
+.globl v2_acm_apply_bal_chip
+v2_acm_apply_bal_chip:
+    jalr t0, tp, 0x60                  /* push ra, s0..s3 */
+    c.mv s3, a0
+    lui  s0, 0x800
+    li   a5, ACM_STEP_MUL_K
+1:
+    c.beqz a1, 2f
+    mulhu s0, s0, a5
+    c.addi a1, -1
+    c.j  1b
+2:
+    jal  ra, v2_acm_p4
+    li   a1, 0x7C
+    c.mv a2, s0
+    jal  ra, v2_acm_be32               /* 返回时 a1 == 0x80 */
+    c.mv a2, s0
+    jal  ra, v2_acm_be32
+    jalr zero, tp, 0xb2
+
+.section .cave_c8, "ax"
+
+/* 一键单声道 -3 dB 下混（a0=en 0/1 -> a0=0/1；强制仅临时，绝不写 Flash）
+ * 开启：严格按 stock_acm_mute -> 写双箱 P04:0x20..0x2F(Ch2 180° 反相) -> stock_acm_unmute 防爆音；
+ * 关闭：调用 v2_acm_reinit_with_bal 恢复原厂立体声并自动重应用当前平衡衰减。
+ */
+.globl v2_apply_mono_downmix
+v2_apply_mono_downmix:
+    c.li a4, 2
+    bgeu a0, a4, .Lmono_err
+    jalr t0, tp, 0x60                  /* push ra, s0..s3 */
+    lui  a4, V2_RAM_HI
+    sb   a0, V2_VOL_MONO_EN_OFF(a4)
+    c.bnez a0, .Lmono_on
+    jal  ra, v2_acm_reinit_with_bal
+    c.j  .Lmono_ok
+.Lmono_on:
+    jal  ra, stock_acm_mute
+    li   s3, ACM_RIGHT_ADDR
+    li   s0, ACM_MONO_POS_Q923
+.Lmb_c:
+    c.jal v2_acm_p4
+    li   s1, 0x20
+.Lmb_r:
+    c.mv a1, s1
+    c.mv a2, s0
+    andi a4, s1, 8
+    c.beqz a4, 1f
+    neg  a2, s0
+1:
+    jal  ra, v2_acm_be32
+    c.addi s1, 4
+    c.mv a4, s1
+    c.andi a4, 0x10
+    c.beqz a4, .Lmb_r
+    c.addi s3, 4
+    andi a4, s3, 8
+    c.bnez a4, .Lmb_c
+    jal  ra, v2_acm_init_unmute_gate
+.Lmono_ok:
+    c.li a0, 0
+    jalr zero, tp, 0xb2
+.Lmono_err:
+    c.li a0, 1
+    ret
+
+/* 公共入参校验：先查 USB 传输长度 s2 >= 4 + in[3]；返回 a3 = sub_op - 1，a5=1(GET)/0(SET) */
+.L3x_chk:
+    c.mv a2, ra
+    jal  ra, v2_hid_chk_s2
+    lbu  a4, 3(s0)
+    c.beqz a4, .Lv21_r
+    lbu  a3, 4(s0)
+    lbu  a5, 1(s0)
+    li   a1, 0x80
+    beq  a5, a1, 1f
+    c.addi a5, -1
+    c.bnez a5, .Lv21_r
+    c.li a1, 2
+    bltu a4, a1, .Lv21_r
+    lbu  a1, 5(s0)
+    c.addi a3, -1
+    jr   a2
+1:
+    jal  ra, v2_hid_write_hdr
+    sb   a3, 4(sp)
+    c.addi a3, -1
+    c.li a5, 1
+    jr   a2
+
+.L3x_snd:
+    sb   a1, 3(sp)
+    j    stock_hid_send
+.Lv21_r:
+    j    stock_hid_return
+
+/* HID 0x3D (ACOUSTIC_CAL R/W + v2-debug sub 0x80/0x81 真 ACM8625S I2C 读写) */
+.globl v2_hid_3d_acoustic_cal
+v2_hid_3d_acoustic_cal:
+#ifdef V2_ENABLE_DEBUG
+    lbu  a4, 3(s0)
+    c.beqz a4, .Lv21_r
+    lbu  a3, 4(s0)
+    addi a2, a3, -0x80
+    sltiu a2, a2, 2
+    bnez a2, .L3d_dbg
+#endif
+    c.jal .L3x_chk
+    c.bnez a5, .L3d_g
+    c.beqz a3, .L3d_bal
+    c.addi a3, -1
+    c.bnez a3, .Lv21_r
+    c.mv a0, a1
+    c.jal v2_apply_mono_downmix
+    c.j  .Lv21_r
+
+#ifdef V2_ENABLE_DEBUG
+.L3d_dbg:
+    j    v2_dbg_acm_i2c_dispatch
+#endif
+
+.L3d_bal:
+    /* [0x01, l_lo, l_hi, r_lo, r_hi, persist?(默认0)] */
+    c.li a2, 5
+    bltu a4, a2, .Lv21_r
+    lbu  a2, 6(s0)
+    c.slli a2, 8
+    c.or a1, a2                        /* left_steps */
+    lbu  a3, 7(s0)
+    lbu  a5, 8(s0)
+    c.slli a5, 8
+    c.or a3, a5                        /* right_steps */
+    c.li a2, 0                         /* 默认 persist=0 */
+    c.li a5, 6
+    bltu a4, a5, 1f
+    lbu  a2, 9(s0)
+1:
+    c.mv a0, a1
+    c.mv a1, a3
+    jal  ra, v2_apply_lr_balance
+    c.j  .Lv21_r
+
+.L3d_g:
+    c.beqz a3, 1f
+    c.addi a3, -1
+    c.bnez a3, .Lv21_r
+    lui  a4, V2_RAM_HI
+    lbu  a2, V2_VOL_MONO_EN_OFF(a4)
+    sb   a2, 5(sp)
+    c.li a1, 2
+    c.j  .L3x_snd
+1:
+    addi a0, sp, 5
+    lui  a1, V2_RAM_HI
+    addi a1, a1, V2_VOL_L_TRIM_OFF
+    c.li a2, 4
+    jal  ra, v2_copy_bytes
+    c.li a1, 5
+    c.j  .L3x_snd
+
+/* HID 0x3C (BT_CTRL, R/W) */
+.globl v2_hid_3c_bt_ctrl
+v2_hid_3c_bt_ctrl:
+    c.jal .L3x_chk
+    c.bnez a5, .L3c_g
+    c.beqz a3, .L3c_gm
+    c.addi a3, -1
+    c.beqz a3, .L3c_pr
+    c.addi a3, -1
+    c.beqz a3, .L3c_pd
+    c.addi a3, -1
+    c.bnez a3, .Lv21_r
+    /* sub_op=4: 一拖二 Labs [0x04, en, force_disable_ldac, persist?(默认1)] */
+    c.li a3, 3
+    bltu a4, a3, .Lv21_r
+    c.li a2, 1                         /* 默认 persist=1 */
+    c.li a3, 4
+    bltu a4, a3, 1f
+    lbu  a2, 7(s0)
+1:
+    c.mv a0, a1
+    lbu  a1, 6(s0)
+    jal  ra, v2_apply_bt_multipoint
+    c.bnez a0, .Lv21_r
+    jal  ra, stock_bt_multipoint_apply
+    c.j  .Lv21_r
+.L3c_pr:
+    c.addi a1, -1
+    c.bnez a1, .Lv21_r
+    c.li a0, 0x0C
+    jal  ra, stock_bt_enter_pairing
+    c.j  .Lv21_r
+.L3c_pd:
+    c.addi a1, -1
+    c.bnez a1, .Lv21_r
+    jal  ra, stock_bt_clear_pdl
+    c.j  .Lv21_r
+.L3c_gm:
+    /* sub_op=1: 游戏低延迟 [0x01, en, persist?(默认0)] */
+    c.li a3, 0                         /* 默认 persist=0 */
+    c.li a2, 3
+    bltu a4, a2, 2f
+    lbu  a3, 6(s0)
+2:
+    c.mv a0, a1
+    c.mv a1, a3
+    jal  ra, v2_apply_bt_game_mode
+    c.j  .Lv21_r
+
+.L3c_g:
+    c.beqz a3, 1f
+    c.addi a3, -3
+    c.bnez a3, .Lv21_r
+    c.lui a5, 0x18
+    lbu  a4, -0x1ac(a5)
+    c.addi a4, -1
+    snez a4, a4
+    sb   a4, 5(sp)
+    lui  a5, SYS_HI
+    lbu  a4, LDAC_EN_LO(a5)
+    sb   a4, 6(sp)
+    c.li a1, 3
+    c.j  .L3x_snd
+1:
+    jal  ra, stock_bt_game_get
+    sb   a0, 5(sp)
+    jal  ra, stock_bt_latency_get
+    sh   a0, 6(sp)
+    c.li a1, 4
+    c.j  .L3x_snd
+#endif

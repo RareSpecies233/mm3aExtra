@@ -1,0 +1,167 @@
+export const firmware = {
+  currentVersionLabel: '当前固件',
+  versionLine: (version: string) => `版本 ${version}`,
+  bleOnlyWarningBanner: '仅无线蓝牙升级 · 需拔除 USB-C 并保连 ≥5 秒',
+  flow: {
+    step1Short: '准备固件',
+    step2Short: '连接预检',
+    step3Short: '安全确认与升级',
+    nextToPreflight: '下一步：连接预检',
+    nextToConfirm: '下一步：安全确认',
+    editStep: '修改',
+    sourceImportTab: '导入本地 .fot',
+    sourceBuildTab: '离线构建补丁',
+    summaryNotReady: '尚未选择固件',
+    summaryPreflightPending: '待运行连接预检',
+    rollbackBuildHint: '已选择官方 1.2.5 回滚，请直接选择本地官方 .fot 并校验。',
+    profileMismatchTitle: '所选目标轨道与固件文件不一致',
+    profileMismatchBody: (selected: string, detected: string) =>
+      `当前选择的目标轨道为 ${selected}，但已校验固件为 ${detected}，请在刷写前对齐目标版本。`,
+    alignTargetButton: (detected: string) => `切至 ${detected}`,
+  },
+  profiles: {
+    'v2-full': {
+      title: 'v2-full',
+      badge: '推荐',
+      summary: '解锁软件音量、灯效、休眠与完整无线',
+    },
+    'v2-lite': {
+      title: 'v2-lite',
+      badge: '基础',
+      summary: '系统音量联动、五路切源与声道互换',
+    },
+    'v2-debug': {
+      title: 'v2-debug',
+      badge: '高级诊断',
+      summary: '在 v2-full 上开放功放总线与诊断快照',
+    },
+    'stock-1.2.5': {
+      title: '原厂 1.2.5',
+      badge: '回滚',
+      summary: '通过本地官方固件安全恢复出厂状态',
+    },
+  },
+  builder: {
+    title: '离线构建',
+    subtitle: '基于官方 1.2.5 本地基线离线构建目标固件',
+    baselinePathLabel: '官方 MM3A-1.2.5.fot 路径',
+    baselinePathPlaceholder: '/path/to/MM3A-1.2.5.fot',
+    browseButton: '浏览…',
+    pickBaselineTitle: '选择官方基线 MM3A-1.2.5.fot',
+    pickImageTitle: '选择本地 .fot 固件文件',
+    silentPackTitle: '静音提示音包',
+    silentPackDesc: '替换开关机与切源语音为静音',
+    buildButton: (profile: string) => `构建 ${profile}`,
+    buildingButton: '构建校验中…',
+    inspectPathButton: '校验文件',
+    rollbackStockButton: '官方 1.2.5 回滚',
+    verifiedMeta: (profile: string, size: string, _pid: string, _bootTag: string) =>
+      `已校验 · ${profile} · ${size} B`,
+  },
+  preflight: {
+    runButton: '运行预检',
+    runningButton: '检查中…',
+    passedBadge: '预检通过',
+    blockedBadge: '存在未就绪项',
+    checks: {
+      ble_link: {
+        passed: '蓝牙升级通道已就绪',
+        failed: '尚未建立蓝牙升级连接',
+      },
+      usb_unplugged: {
+        passed: 'USB-C 数据线已断开',
+        failed: '检测到 USB-C 仍连接，请先拔除',
+      },
+      gaia_core: {
+        passed: '已完成蓝牙设备身份核验',
+        failed: '尚未完成蓝牙身份核验',
+      },
+      ac_power: {
+        passed: '交流供电项就绪（下方手动确认）',
+        failed: '请先连接蓝牙并确认稳定交流供电',
+      },
+      fot_gate: {
+        passed: '本地 .fot 固件校验通过',
+        failed: '固件未加载或校验未通过',
+      },
+    },
+    blockingReasons: {
+      fot_not_verified: '固件未加载或校验未通过',
+      daemon_unavailable: '本地后台服务未连接',
+      ble_not_connected: '尚未连接蓝牙升级通道',
+      usb_still_connected: '请先物理拔除 USB-C 数据线',
+      gaia_core_unverified: '尚未完成蓝牙身份核验',
+      not_in_bluetooth_mode: '音箱未处于蓝牙模式',
+      unknown: '存在未满足的安全前提，请核对上方检查项',
+    },
+  },
+  progress: {
+    title: '无线升级进度',
+    blocksLabel: (sent: number, total: number, percent: number) =>
+      `${sent} / ${total} 块（${percent}%）`,
+    handshakingBanner: '正在建立蓝牙升级会话并核验版本…',
+    streamingBanner: (sent: number, total: number, percent: number) =>
+      `无线传输中：${sent} / ${total} 块（${percent}%），请保持供电与蓝牙稳定…`,
+    holdTitle: (sec: number) => `传输完成 · 请保持连接等待重启：剩余 ${sec} 秒`,
+    holdWarning: '请勿断开蓝牙、关闭应用或断电，等待倒计时结束让音箱完成校验并自动重启。',
+    completedBanner: '升级完成，等待音箱自动重启上线。',
+    completedFromStock125Banner:
+      '升级完成。首次从原厂 1.2.5 升级后音箱会停留在蓝灯常亮待机状态，请长按音箱旋钮 2–3 秒即可正常开机进入新版固件（短按无效，无需拔插电源）。',
+    completedFromV2Banner: '升级完成。音箱将在约 6 秒内自动重启并重新连接，全程无需按键操作。',
+    previewSimulatedBanner: '界面预览模拟完成，未写入真实硬件。',
+    failedBanner: (detail: string) => `升级中断：${detail}`,
+  },
+  step1: {
+    title: '准备固件镜像',
+    chooseFileButton: '选择 .fot 文件',
+    passedBadge: '已校验',
+    rejectedBadge: '校验未通过',
+    emptyPrompt: (expectedSizeFormatted: string, blocksFormatted: string) =>
+      `选择 MM3A 专用 .fot 固件文件（${expectedSizeFormatted} B · ${blocksFormatted} 块），系统自动核验完整性`,
+  },
+  step2: {
+    title: '安全确认与无线升级',
+    checkedProgress: (checked: number, total: number) => `已确认 ${checked} / ${total}`,
+    remainingStepsHint: (remaining: number) => `还差 ${remaining} 项确认`,
+    safetySteps: [
+      '音箱已切至蓝牙模式（蓝灯常亮），且未连接其他控制端',
+      '已物理拔除音箱背部 USB-C 数据线（仅支持无线蓝牙升级）',
+      '已接入稳定交流电源，升级全程确保不断电',
+      '已加载本地 .fot 固件并通过完整性校验',
+      '传输完成后保持供电与蓝牙连接至少 5 秒，等待音箱自动重启',
+    ] as const,
+    singleBankNotice: '升级将原地覆写设备存储且不支持有线恢复，中途请勿断电或切源',
+    startFlashButton: (target: string) => `开始无线升级（${target}）`,
+  },
+  precheckErrors: {
+    mislabeled_qualcomm_e10: (actualSizeFormatted: string) =>
+      `文件不匹配（${actualSizeFormatted} B）：非 MM3A 专用固件`,
+    invalid_size: (expectedSizeFormatted: string, actualSizeFormatted: string) =>
+      `文件大小不符：预期 ${expectedSizeFormatted} B，实际 ${actualSizeFormatted} B`,
+    invalid_magic: '固件格式无效：缺少合法文件头',
+    invalid_product_id: (actualProductId: string) => `固件型号不匹配（${actualProductId}），已拒绝`,
+  },
+  statusNotices: {
+    fotValid: (fileName: string, sizeFormatted: string) =>
+      `已校验 ${fileName}（${sizeFormatted} B）`,
+    fileReadFailed: '读取 .fot 文件失败，请检查权限后重试',
+    patchBuilt: (fileName: string, profile: string, silentSuffix: string) =>
+      `已构建 ${fileName}（${profile}${silentSuffix}）`,
+    silentPackSuffix: ' + 静音',
+    rollbackSelected: '已切换至官方 1.2.5 回滚，请加载官方固件文件',
+    preflightReady: '预检全部通过，可继续安全确认',
+    preflightBlocked: (reason: string) => `预检未通过：${reason}`,
+    otaHandshaking: (target: string) => `正在连接蓝牙升级（${target}）…`,
+    otaStreaming: (target: string) => `正在传输固件（${target}），请勿断电`,
+    postCommitHoldActive: (sec: number) => `传输完成，保持蓝牙连接等待重启（剩余 ${sec} 秒）`,
+    otaCompleted: (target: string) => `升级完成（${target}），等待设备上线`,
+    otaCompletedFromStock125: (target: string) =>
+      `升级完成（${target}），请长按音箱旋钮 2–3 秒开机进入新版固件`,
+    otaCompletedFromV2: (target: string) =>
+      `升级完成（${target}），音箱将在约 6 秒内自动重启并重连`,
+    otaFailed: (detail: string) => `升级失败：${detail}`,
+    previewSimulated: (target: string) => `预览模拟完成（${target}）`,
+    previewSwitched: (target: string) => `预览模式已切换至 ${target}`,
+    readyForBleFlash: '预检已通过，连接真实 MM3A 蓝牙后即可开始升级，完成后保持连接至少 5 秒。',
+  },
+} as const;

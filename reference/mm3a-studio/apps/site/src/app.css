@@ -1,0 +1,533 @@
+@import "tailwindcss";
+
+@theme {
+  --font-sans:
+    "SF Pro Display", "Inter", "PingFang SC", "Noto Sans CJK SC", "Source Han Sans SC",
+    "Noto Sans SC", "Microsoft YaHei", system-ui, -apple-system, sans-serif;
+  --font-mono:
+    "JetBrains Mono", "SF Mono", "Fira Code", ui-monospace, SFMono-Regular, Menlo, monospace;
+
+  --color-led-bt: #3b82f6;
+  --color-led-usb: #f8fafc;
+  --color-led-aux: #22c55e;
+  --color-led-opt: #ef4444;
+  --color-led-coax: #eab308;
+}
+
+:root {
+  color-scheme: light;
+
+  /* 统一动效物理曲线令牌（强 ease-out / ease-in-out / 微弹反馈） */
+  --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+  --ease-in-out: cubic-bezier(0.77, 0, 0.175, 1);
+  --ease-spring-pop: cubic-bezier(0.34, 1.42, 0.64, 1);
+
+  /* 同心圆角层级 */
+  --r-shell: 28px;
+  --r-card: 22px;
+  --r-inner: 14px;
+  --r-control: 10px;
+  --r-pill: 9999px;
+
+  /* 浅色外观（樱羽晴空光学白，WCAG AA+ 验算） */
+  --bg: #f4f5f8;
+  --bg-subtle: #eceef4;
+  --surface: #ffffff;
+  --surface-raised: #ffffff;
+  --surface-glass: rgba(255, 255, 255, 0.82);
+  --surface-code: #10141e;
+  --ink: #10131a;
+  --ink-secondary: #464e60;
+  --ink-muted: #5a6378;
+  --ink-code: #e6edf7;
+
+  --border: rgba(16, 19, 26, 0.1);
+  --border-strong: rgba(16, 19, 26, 0.18);
+  --border-subtle: rgba(16, 19, 26, 0.06);
+
+  --accent: #0062d1;
+  --accent-hover: #0051ae;
+  --accent-soft: rgba(0, 98, 209, 0.09);
+  --accent-ring: rgba(0, 98, 209, 0.32);
+  --on-accent: #ffffff;
+
+  --warm: #c84718;
+  --warm-soft: rgba(200, 71, 24, 0.1);
+  --sakura: #e11d48;
+  --sakura-soft: rgba(225, 29, 72, 0.09);
+  --safe: #036649;
+  --safe-soft: rgba(3, 102, 73, 0.1);
+  --caution: #9a5b00;
+  --caution-soft: rgba(154, 91, 0, 0.1);
+
+  /* 液态玻璃滑块与聚光卡片光学令牌（浅色） */
+  --pill-glass-bg: linear-gradient(180deg, rgba(255, 255, 255, 0.96), rgba(246, 248, 252, 0.9));
+  --pill-glass-border: rgba(16, 19, 26, 0.12);
+  --pill-glass-specular: rgba(255, 255, 255, 0.85);
+  --pill-glass-shadow: 0 2px 8px -2px rgba(16, 19, 26, 0.14), 0 1px 2px rgba(16, 19, 26, 0.06);
+  --pill-card-bg: linear-gradient(180deg, #ffffff, rgba(248, 250, 255, 0.96));
+  --pill-card-shadow: 0 10px 26px -14px rgba(16, 19, 26, 0.22), 0 1px 2px rgba(16, 19, 26, 0.06);
+  --segment-ghost-bg: rgba(16, 19, 26, 0.055);
+  --btn-secondary-sheen: rgba(0, 98, 209, 0.14);
+  --card-spotlight-inner: rgba(0, 98, 209, 0.055);
+  --card-spotlight-border: rgba(0, 98, 209, 0.34);
+
+  --shadow-card: 0 1px 2px rgba(16, 19, 26, 0.04), 0 12px 32px -18px rgba(16, 19, 26, 0.12);
+  --shadow-stage: 0 24px 64px -24px rgba(16, 19, 26, 0.22), 0 2px 6px rgba(16, 19, 26, 0.06);
+  --grid-line: rgba(16, 19, 26, 0.045);
+  --stage-glow: radial-gradient(
+    65% 60% at 50% 42%,
+    rgba(0, 98, 209, 0.1),
+    rgba(200, 71, 24, 0.04) 48%,
+    transparent 76%
+  );
+}
+
+:root[data-scheme="dark"] {
+  color-scheme: dark;
+
+  /* 深色外观（星月监听声学暗房，对齐 macOS 实机主控台） */
+  --bg: #0b0e14;
+  --bg-subtle: #111620;
+  --surface: #131823;
+  --surface-raised: #19202e;
+  --surface-glass: rgba(14, 18, 27, 0.8);
+  --surface-code: #090c11;
+  --ink: #f2f5fc;
+  --ink-secondary: #a8b2c7;
+  --ink-muted: #8490a8;
+  --ink-code: #e6edf7;
+
+  --border: rgba(255, 255, 255, 0.095);
+  --border-strong: rgba(255, 255, 255, 0.18);
+  --border-subtle: rgba(255, 255, 255, 0.055);
+
+  --accent: #f0a83a;
+  --accent-hover: #f5b95b;
+  --accent-soft: rgba(240, 168, 58, 0.14);
+  --accent-ring: rgba(240, 168, 58, 0.4);
+  --on-accent: #0b0e14;
+
+  --warm: #58beff;
+  --warm-soft: rgba(88, 190, 255, 0.12);
+  --sakura: #fb7185;
+  --sakura-soft: rgba(251, 113, 133, 0.13);
+  --safe: #34d399;
+  --safe-soft: rgba(52, 211, 153, 0.12);
+  --caution: #fbbf24;
+  --caution-soft: rgba(251, 191, 36, 0.12);
+
+  /* 液态玻璃滑块与聚光卡片光学令牌（深色） */
+  --pill-glass-bg: linear-gradient(180deg, rgba(36, 46, 66, 0.94), rgba(22, 29, 43, 0.9));
+  --pill-glass-border: rgba(255, 255, 255, 0.16);
+  --pill-glass-specular: rgba(255, 255, 255, 0.22);
+  --pill-glass-shadow: 0 6px 18px -6px rgba(0, 0, 0, 0.7), 0 1px 2px rgba(0, 0, 0, 0.4);
+  --pill-card-bg: linear-gradient(180deg, rgba(28, 36, 52, 0.96), rgba(19, 25, 37, 0.94));
+  --pill-card-shadow: 0 14px 32px -14px rgba(0, 0, 0, 0.85), 0 1px 2px rgba(0, 0, 0, 0.45);
+  --segment-ghost-bg: rgba(255, 255, 255, 0.065);
+  --btn-secondary-sheen: rgba(240, 168, 58, 0.2);
+  --card-spotlight-inner: rgba(240, 168, 58, 0.075);
+  --card-spotlight-border: rgba(240, 168, 58, 0.42);
+
+  --shadow-card: inset 0 1px 0 0 rgba(255, 255, 255, 0.05), 0 16px 40px -24px rgba(0, 0, 0, 0.75);
+  --shadow-stage: 0 32px 84px -20px rgba(0, 0, 0, 0.8), 0 0 0 1px rgba(255, 255, 255, 0.07);
+  --grid-line: rgba(255, 255, 255, 0.04);
+  --stage-glow: radial-gradient(
+    65% 60% at 50% 42%,
+    rgba(240, 168, 58, 0.12),
+    rgba(88, 190, 255, 0.07) 48%,
+    transparent 76%
+  );
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-scheme]) {
+    color-scheme: dark;
+    --bg: #0b0e14;
+    --bg-subtle: #111620;
+    --surface: #131823;
+    --surface-raised: #19202e;
+    --surface-glass: rgba(14, 18, 27, 0.8);
+    --ink: #f2f5fc;
+    --ink-secondary: #a8b2c7;
+    --ink-muted: #8490a8;
+    --border: rgba(255, 255, 255, 0.095);
+    --accent: #f0a83a;
+    --on-accent: #0b0e14;
+  }
+}
+
+:root[lang="en-US"] {
+  --font-sans:
+    "SF Pro Display", "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, system-ui,
+    sans-serif;
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html {
+  scroll-behavior: smooth;
+  scroll-padding-top: 72px;
+  background-color: var(--bg);
+  color: var(--ink);
+  font-family: var(--font-sans);
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+}
+
+section[id] {
+  scroll-margin-top: 72px;
+}
+
+body {
+  margin: 0;
+  min-height: 100vh;
+  background-color: var(--bg);
+  color: var(--ink);
+  overflow-x: clip;
+  line-height: 1.65;
+}
+
+h1,
+h2,
+h3,
+h4 {
+  text-wrap: balance;
+  letter-spacing: -0.025em;
+}
+
+.font-metrology {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+}
+
+button,
+a {
+  -webkit-tap-highlight-color: transparent;
+}
+
+:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.pressable {
+  cursor: pointer;
+  transition:
+    background-color 160ms var(--ease-out),
+    border-color 160ms var(--ease-out),
+    color 160ms var(--ease-out),
+    transform 140ms var(--ease-out);
+}
+
+.pressable:active {
+  transform: scale(0.965);
+}
+
+/* 点击声波光学涟漪（由 site-motion.ts 注入 .site-ripple-layer） */
+.site-ripple-layer {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  border-radius: inherit;
+  pointer-events: none;
+  z-index: 1;
+  contain: strict;
+}
+
+.site-ripple-ring {
+  position: absolute;
+  border-radius: 9999px;
+  pointer-events: none;
+  will-change: transform, opacity;
+  animation: site-acoustic-ripple 620ms var(--ease-out) forwards;
+}
+
+.site-ripple-accent {
+  background: radial-gradient(
+    circle,
+    color-mix(in srgb, var(--accent) 26%, transparent) 0%,
+    color-mix(in srgb, var(--accent) 12%, transparent) 52%,
+    transparent 74%
+  );
+  box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--accent) 55%, transparent);
+}
+
+.site-ripple-glass {
+  background: radial-gradient(
+    circle,
+    rgba(255, 255, 255, 0.36) 0%,
+    rgba(255, 255, 255, 0.14) 50%,
+    transparent 74%
+  );
+  box-shadow: inset 0 0 0 1.5px rgba(255, 255, 255, 0.62);
+}
+
+.site-ripple-neutral {
+  background: radial-gradient(
+    circle,
+    rgba(255, 255, 255, 0.24) 0%,
+    rgba(255, 255, 255, 0.08) 54%,
+    transparent 74%
+  );
+  box-shadow: inset 0 0 0 1.5px rgba(255, 255, 255, 0.44);
+}
+
+@keyframes site-acoustic-ripple {
+  0% {
+    opacity: 0.92;
+    transform: translate3d(-50%, -50%, 0) scale(0.18);
+  }
+  58% {
+    opacity: 0.48;
+  }
+  100% {
+    opacity: 0;
+    transform: translate3d(-50%, -50%, 0) scale(1.18);
+  }
+}
+
+/* 聚光光学卡片（Bento / 平台 / 固件 / 下载统一材质） */
+.site-card {
+  position: relative;
+  background-color: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--r-card);
+  box-shadow: var(--shadow-card);
+  isolation: isolate;
+  transition:
+    border-color 240ms var(--ease-out),
+    box-shadow 260ms var(--ease-out);
+}
+
+.site-card-spotlight {
+  overflow: hidden;
+}
+
+.site-card-spotlight::before,
+.site-card-spotlight::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 280ms var(--ease-out);
+}
+
+/* 内层微光追踪 */
+.site-card-spotlight::before {
+  z-index: 0;
+  background: radial-gradient(
+    340px circle at var(--card-mx, 50%) var(--card-my, 50%),
+    var(--card-spotlight-inner),
+    transparent 70%
+  );
+}
+
+/* 光学边界高光（CSS mask 仅点亮 1px 描边） */
+.site-card-spotlight::after {
+  z-index: 1;
+  padding: 1px;
+  background: radial-gradient(
+    260px circle at var(--card-mx, 50%) var(--card-my, 50%),
+    var(--card-spotlight-border),
+    transparent 72%
+  );
+  -webkit-mask:
+    linear-gradient(#000 0 0) content-box,
+    linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+  mask:
+    linear-gradient(#000 0 0) content-box,
+    linear-gradient(#000 0 0);
+  mask-composite: exclude;
+}
+
+.site-card-spotlight[data-spotlight-active="true"]::before,
+.site-card-spotlight[data-spotlight-active="true"]::after {
+  opacity: 1;
+}
+
+.site-card-spotlight > * {
+  position: relative;
+  z-index: 2;
+}
+
+/* 复制成功勾选微弹 */
+@keyframes check-spring-pop {
+  0% {
+    opacity: 0.4;
+    transform: scale(0.72);
+  }
+  65% {
+    opacity: 1;
+    transform: scale(1.18);
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+.icon-spring-pop {
+  animation: check-spring-pop 320ms var(--ease-spring-pop) both;
+}
+
+.acoustic-backdrop {
+  background-image:
+    var(--stage-glow), linear-gradient(to right, var(--grid-line) 1px, transparent 1px),
+    linear-gradient(to bottom, var(--grid-line) 1px, transparent 1px);
+  background-size:
+    100% 100%,
+    64px 64px,
+    64px 64px;
+  background-position:
+    center top,
+    center top,
+    center top;
+}
+
+/* 首屏交错编排入场（仅 compositor transform + opacity） */
+@keyframes hero-stagger-in {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 18px, 0) scale(0.985);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+}
+
+.hero-stagger {
+  animation: hero-stagger-in 620ms var(--ease-out) var(--hero-delay, 0ms) both;
+}
+
+/* 滚动交错显现（由 scrollReveal 指令切换 data-reveal，纯位移+淡入确保子项布局测量零缩放漂移） */
+[data-reveal="hidden"] {
+  opacity: 0;
+  transform: translate3d(0, 18px, 0);
+}
+
+[data-reveal="visible"] {
+  opacity: 1;
+  transform: translate3d(0, 0, 0);
+  transition:
+    opacity 540ms var(--ease-out) var(--reveal-delay, 0ms),
+    transform 580ms var(--ease-out) var(--reveal-delay, 0ms);
+}
+
+/* 视图交叉滑入（平台与角色切换） */
+@keyframes panel-cross-slide {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 10px, 0) scale(0.99);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+}
+
+.panel-cross-enter {
+  animation: panel-cross-slide 340ms var(--ease-out) both;
+}
+
+/* CSS Grid 叠层零跳变容器：所有状态项共享同一网格单元，由最大项自然撑出统一尺寸 */
+.stable-stack {
+  display: grid;
+}
+
+.stable-inline-stack {
+  display: inline-grid;
+  align-items: center;
+}
+
+.stable-stack > .stable-stack-item,
+.stable-inline-stack > .stable-stack-item {
+  grid-area: 1 / 1;
+}
+
+.stable-stack > .stable-stack-item[data-active="false"],
+.stable-inline-stack > .stable-stack-item[data-active="false"] {
+  visibility: hidden;
+  opacity: 0;
+  pointer-events: none;
+  user-select: none;
+}
+
+.stable-stack > .stable-stack-item[data-active="true"],
+.stable-inline-stack > .stable-stack-item[data-active="true"] {
+  visibility: visible;
+  opacity: 1;
+  transition: opacity 200ms var(--ease-out);
+}
+
+/* 手风琴平滑展开（零高度硬跳） */
+.accordion-panel {
+  display: grid;
+  grid-template-rows: 0fr;
+  transition: grid-template-rows 280ms var(--ease-out);
+}
+
+.accordion-panel[data-open="true"] {
+  grid-template-rows: 1fr;
+}
+
+.accordion-inner {
+  min-height: 0;
+  overflow: hidden;
+}
+
+.accordion-content {
+  opacity: 0;
+  transform: translate3d(0, -4px, 0);
+  transition:
+    opacity 220ms var(--ease-out),
+    transform 240ms var(--ease-out);
+}
+
+.accordion-panel[data-open="true"] .accordion-content {
+  opacity: 1;
+  transform: translate3d(0, 0, 0);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+
+  .hero-stagger,
+  .panel-cross-enter,
+  .icon-spring-pop,
+  .site-ripple-ring {
+    animation: none;
+  }
+
+  [data-reveal="hidden"],
+  [data-reveal="visible"] {
+    opacity: 1;
+    transform: none;
+    transition: none;
+  }
+
+  .pressable,
+  .stable-stack > .stable-stack-item[data-active="true"],
+  .stable-inline-stack > .stable-stack-item[data-active="true"],
+  .accordion-panel,
+  .accordion-content,
+  .site-card,
+  .site-card-spotlight::before,
+  .site-card-spotlight::after {
+    transition-duration: 0.01ms;
+  }
+
+  .pressable:active {
+    transform: none;
+  }
+}

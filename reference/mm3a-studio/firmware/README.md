@@ -1,0 +1,100 @@
+# MOONDROP MM3A 统一自定义固件 v2 / v2.1 工程与离线仿真门禁
+
+本目录存放面向 **水月雨 MOONDROP MM3A（`MD-SP-007`，主控 Bluetrum `BT8961B` + 双至盛 `ACM8625S`）** 的 RV32IMC 汇编补丁源码工程、声明式 Profile 配置、离线 `.fot` 容器工具与 Unicorn RV32IMC 仿真验证套件。
+
+> **官方二进制隔离约定**：官方 `.fot` 固件与编译产物属于专有二进制文件，**严禁**提交进本仓库（`.gitignore` 已忽略 `firmware/assets/`、`firmware/out/` 与 `*.fot`/`*.bin`/`*.elf`/`*.o`）。运行构建或仿真时，请通过 `--firmware-dir` / `--baseline` 或环境变量 `MM3A_OFFICIAL_FW_DIR` 只读引用本地官方 `MM3A-1.2.{3,4,5}.fot` 目录。
+
+## 固件分级路线（`v2-lite` / `v2-full` / `v2-debug`）
+
+| 档位           | `v2_profile_id` | 包含范围                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       | 启用洞位                                                                                 | 风险级别              |
+| -------------- | :-------------: | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ---------------------------------------------------------------------------------------- | --------------------- |
+| **`v2-lite`**  |       `1`       | `mm3a-switch` 基础（`HID 0x2D` / `GAIA F23` 含同源幂等防 USB `MODE 6` 重启 / `Mode 19→6` / 背景保活 + `C1` 放行非 BT 严格 4 B 只读 `F0 CORE`）+ **Module A**（13 B 原地恢复 UAC1 Feature Unit `ID=2`）+ **Module B 核心**（`msg 0x794` 零 Flash 磨损、`0x01`/`0x04` 显式落盘、`HID 0x30` Hub `Gu()` 修复与 `0x1001D6DA` 重初始化、静态禁休眠）+ **Module D**（`250 ms` 延迟 + `PICCONCLR/PICEN` + RAM `sw_reset_kick(4)` 免按键冷启与 `v2_ota_disc_guard`）+ **Module Pop Guard**（`C18`/`C19` 切模式双 `ACM8625S` 软静音抑制、用户静音跨模保护与 `PROMPT_MUTE` 跳过空等）                                                                                                                                                     | `R1, C1, C2, C3, C5, C18, C19, M1..M5`（共 12 洞，保留其余 15 洞全零）                   | **低**                |
+| **`v2-full`**  |       `2`       | `v2-lite` 全部能力 + **BLE `F23 SET USB` 易失 RAM 自动保活**（`0x0002BBE3 \|= 0x20`，0 Flash 写）+ **动态休眠**（`R0` RAM 门控 + `0x39`/`0x2A`）+ Page 0 `0xC0..0xDF` (`v2_cfg_t`/`v2_cfg_ext`) 与 Page 8 `0x840..0x88B` (`v2_peq_ext_t`) 原子配置 + **原生对称 18 段 PEQ**（`R2`/`C16`/`C17`）+ `0x24` 易失主音量、`0x25` WS2812B 调光/RGB/VU 律动、`0x26` 24 B 快照（`page=0/1`）、`0x29` 开机默认源、`0x2E` E-08 读回修复 + **Guard v2**（`C4`，非 BT 放行 4 B 只读 `F0 CORE`/`F23`/`F30`/`F5`/`F31`）与 **GAIA F31**（`C6`/`C9`，`op 0x01..0x10`）+ **`v2.1` 扩展**（`0x3B` VU/SR/BT 遥测、`0x3C` 60/80 ms 游戏低延迟/远程配对/不关机清 PDL/一拖二 Labs 强制 LDAC 互斥、`0x3D` 0.05 dB 衰减平衡与一键单声道 `-3 dB` 下混） | `R0..R2, C1..C6, C8..C9, C11..C14, C16..C19, M1..M5`（共 24 洞，保留 `C7/C10/C15` 全零） | **低–中**             |
+| **`v2-debug`** |       `3`       | `v2-full` 全部能力 + **`C7` 按需 RAM 诊断代理**（`HID 0x3E`：`v2_debug_armed=0` 开机休眠、环形日志与 4 白名单 RAM 窗口）+ **`C10` 受控双 `ACM8625S` I2C 读写硬护栏**（`HID 0x3D sub 0x80/0x81`）+ **`C15` UAC1 EP0 武装实时追踪**                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              | 全部 27 洞位                                                                             | **低–中（按需触发）** |
+
+> **显式非目标（永久红线）**：`XCOD` 为单 Bank 原地覆写且 3 KB `boot_loader.bin` 无 USB/UART/按键救砖代码。本工程**永久封锁有线 USB 刷机（`HID 0x3A` / `MSC 0xF0`，E-15）**，严禁引入 18–26 段非对称箱体 EQ、夜间模式 3 段 MB-DRC 与 3 ms 无静音热切混音器（L/R 互换恒调原厂 `0x1001D6DA`）。
+
+## RV32IMC 汇编源码与链接布局（`firmware/patches/`）
+
+- `firmware/patches/ld/stock_125_symbols.ld`：原厂 `1.2.5` RAM / XIP 权威符号地址表。
+- `firmware/patches/ld/v2_layout.ld`：严格按 VMA 升序排列的洞位与钩子链接脚本，所有洞位运行时地址严格对齐 `firmware/baselines/manifest.json`。
+- `firmware/patches/src/`：
+  - `v2_common.inc`：`R1` 32 B RAM 镜像、`SYS` 偏移、`v2_cfg_t` 标志位与 `ACM8625S` Q9.23 常量；
+  - `module_d_ota.S`：Module D `C3` `v2_ota_disc_guard`（位于 `lock_code_fota [0x1001B200, 0x1001BC00)` 内）与 `250 ms` WDT；
+  - `module_b_ram_sleep.S`：`v2-lite` 静态禁休眠钩子 / `v2-full+` `R0` 动态休眠门控；
+  - `module_b_core.S`：`C2` `msg 0x794` 零磨损门控、BT 断连超时、CRC-8/SMBUS、冷启 NVRAM 恢复、默认源覆盖与 WS2812B 滤波；
+  - `module_b_shared.S`：`C5` `HID 0x30` 修复、GAIA F30 同步、`v2_set_lr_reverse` / `v2_set_auto_sleep` 与配置短读助手；
+  - `module_b_hid.S`：`C1` HID 低位/高位分发器（硬拒 `0x3A`）与 `0x24`/`0x25`/`0x26`/`0x29`/`0x2A`/`0x2E`/`0x39`；
+  - `mm3a_switch_{guard,usb,gaia,keepalive}.S`：`M1..M5` 输入源切换、Mode `19→6`、GAIA F23 与后台保活；
+  - `module_c_guard_v2.S` / `module_c_gaia_f31.S`：`C4` Guard v2 白名单（含非 BT 放行严格 4 B 只读 `F0 CORE` `op ∈ {0x01, 0x04, 0x05}`）与 `C6`/`C9` GAIA `F31`（`0x3E`/`0x3F`，`op 0x01..0x10` 严格 `<= 20 B`）；
+  - `module_v21_ext.S`：`C8` `v2.1` `HID 0x3B` / `0x3C` / `0x3D` 扩展；
+  - `module_pop_guard.S`：`C18`/`C19` 切模式双 `ACM8625S` 软静音抑制、4 路 Exit/Enter 稳态延时、用户静音跨模保护、`PROMPT_MUTE` 跳过空等与 BLE `F23 SET USB` 易失 RAM 保活；
+  - `module_debug.S`：`C7` `v2-debug` `HID 0x3E` 按需 RAM 诊断代理。
+
+## 零冲突代码洞（Cave）与 NVRAM 布局
+
+- 全部 27 个洞位唯一真相源：`firmware/baselines/manifest.json`（`R0..R2`/`C1..C19`/`M1..M5`，含 `M4` `0x01EE80..0x01EFEB` 364 B、`C18` `0x01A6C4..0x01A7FF` 316 B、`C19` `0x02F628..0x02F6FF` 216 B）。
+- NVRAM `v2_cfg_t` 位于 Page 0 空闲区 `0xC0..0xCF`（16 B，魔数 `0x3256 ("V2")`，`schema_ver=1`，CRC-8/SMBUS `poly 0x07`）。刷回原厂 `1.2.5` 时自动忽略该区域，零副作用。
+- 可选 **`--xres-silent-pack`**（默认关闭）：仅原地改写 `XRES.bin` 163 项目录表中 7 个提示音条目（`en_connected/disconnect/max_vol/mode_change/pairing/poweroff/poweron.mp3`）重定向至 `en_aux_mode.mp3`（`0x11003240, 160 B`），严格校验 163 项顺序与 `hifi4_iram.bin`（`0x1BF60`）/`hifi4_sram.bin`（`0x1C580`）零位移。
+
+## 为什么 `firmware/patches/bundles/*.json` 会入库 Git
+
+仓库内已提交的 `firmware/patches/bundles/{v2-lite,v2-full,v2-debug}.json` 是**确定性预编译补丁契约（`PatchBundleSpec`）**，入库出于以下工程原因：
+
+1. **客户端离线零依赖合成**：跨平台客户端（macOS / Windows / Linux / Android / iOS）与 `mm3a-cli` 只需读取对应 JSON，即可在终端用户本机无 Python、LLVM（`clang`/`ld.lld`）与 Unicorn 的环境下，通过 Rust `mm3a-fot::patcher` 基于用户本地提供的官方 `MM3A-1.2.5.fot` 离线生成自定义 `.fot` 镜像。
+2. **不包含任何官方专有二进制**：bundle 中仅包含本仓库开源汇编源码（`firmware/patches/src/*.S`）编译出的补丁指令增量、洞位地址、钩子位置与元数据，不含任何官方原厂固件镜像内容。
+3. **自动逐字节一致性校验**：`scripts/verify_fot_interop.py` 会在检测到 LLVM（或设置 `MM3A_REQUIRE_UNICORN=1`）时，重新执行 `build_patch.py --profile ... --export-bundle ...`，并对规范化 JSON 做逐字节比对，保证入库文件与 `src/*.S` + `profiles/*.toml` 零漂移。
+
+修改 `firmware/patches/src/*.S` 或 `firmware/patches/profiles/*.toml` 后，请重新导出全部 3 档 bundle 并一并提交：
+
+```bash
+for p in v2-lite v2-full v2-debug; do
+  python3 firmware/tools/build_patch.py \
+    --profile "firmware/patches/profiles/${p}.toml" \
+    --export-bundle "firmware/patches/bundles/${p}.json"
+done
+```
+
+## 工具链与常用验证命令
+
+- **`firmware/tools/build_patch.py`**：调用 `clang --target=riscv32 -march=rv32imc -mabi=ilp32` + `ld.lld` + `llvm-objcopy` 编译声明式 Profile，执行 6 重静态安全门禁，支持 `--xres-silent-pack` 与 `--export-bundle <bundle.json>`（导出与 Rust `mm3a-fot::patcher` `PatchBundleSpec` 对齐的确定性纯 JSON 补丁包）。
+- **`firmware/tools/mm3a_unicorn_verify.py`**：Unicorn RV32IMC + Capstone 离线仿真门禁，覆盖原厂 **Check 1..7** 与补丁 **Case `U-01..U-07` + `U-09` + `U-RT`（1,674 块双槽往返 + XRES 静音包 + 18 段 PEQ + 切模式防爆音与 BLE 保活校验）**。
+- **`firmware/tools/test_firmware_tools.py`**：纯离线 `unittest` 回归套件（零官方固件依赖）。
+
+```bash
+# 1. 纯离线校验全部 Profile、语法与单元测试
+python3 -m py_compile firmware/tools/*.py
+python3 firmware/tools/build_patch.py --validate-profiles
+python3 -m unittest discover -s firmware/tools -p 'test_*.py' -v
+
+# 2. 导出确定性 PatchBundleSpec 纯 JSON 补丁包（供 Rust mm3a-fot::patcher 离线使用，无需官方 .fot）
+python3 firmware/tools/build_patch.py \
+  --profile firmware/patches/profiles/v2-full.toml \
+  --export-bundle /tmp/mm3a-v2-full-bundle.json
+
+# 3. 基于本地官方 MM3A-1.2.5.fot 构建各档位镜像（产出仅放 /tmp，严禁入库）
+python3 firmware/tools/build_patch.py \
+  --profile firmware/patches/profiles/v2-full.toml \
+  --baseline /path/to/official/MM3A-1.2.5.fot \
+  --out /tmp/mm3a-v2-full.fot \
+  --manifest-out /tmp/mm3a-v2-full.json
+
+# 可选 XRES 静音包构建
+python3 firmware/tools/build_patch.py \
+  --profile firmware/patches/profiles/v2-full.toml \
+  --baseline /path/to/official/MM3A-1.2.5.fot \
+  --out /tmp/mm3a-v2-full-silent.fot \
+  --xres-silent-pack
+
+# 4. 运行原厂 Check 1..5 与补丁 Case U-01..U-06 + U-RT 全量 Unicorn 仿真
+MM3A_OFFICIAL_FW_DIR=/path/to/official \
+  .venv/bin/python firmware/tools/mm3a_unicorn_verify.py --require-firmware
+MM3A_OFFICIAL_FW_DIR=/path/to/official \
+  .venv/bin/python firmware/tools/mm3a_unicorn_verify.py \
+    --require-firmware \
+    --patched-fot /tmp/mm3a-v2-full.fot \
+    --profile v2-full \
+    --silent-fot /tmp/mm3a-v2-full-silent.fot
+```
+
+任何 `.fot` 补丁在全部静态洞位/CRC 检查与 Unicorn RV32IMC 仿真门禁（Check 1..5 + Case `U-01..U-06` + `U-RT`）以退出码 `0` 通过前，均严禁发布或刷入真机。

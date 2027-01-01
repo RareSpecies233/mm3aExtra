@@ -1,0 +1,139 @@
+name: CI
+
+on:
+  push:
+    branches:
+      - main
+      - dev
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  ACTIONLINT_VERSION: 1.7.12
+  ACTIONLINT_LINUX_AMD64_SHA256: 8aca8db96f1b94770f1b0d72b6dddcb1ebb8123cb3712530b08cc387b349a3d8
+  PYTHONUTF8: "1"
+  PYTHONIOENCODING: utf-8
+
+jobs:
+  lint-workflows:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+
+      - name: Install and run actionlint
+        run: |
+          set -euo pipefail
+          ARCHIVE="actionlint_${ACTIONLINT_VERSION}_linux_amd64.tar.gz"
+          URL="https://github.com/rhysd/actionlint/releases/download/v${ACTIONLINT_VERSION}/${ARCHIVE}"
+          TMPDIR="$(mktemp -d)"
+          trap 'rm -rf "${TMPDIR}"' EXIT
+          curl -fsSL -o "${TMPDIR}/${ARCHIVE}" "${URL}"
+          echo "${ACTIONLINT_LINUX_AMD64_SHA256}  ${TMPDIR}/${ARCHIVE}" | sha256sum -c -
+          tar -xzf "${TMPDIR}/${ARCHIVE}" -C "${TMPDIR}" actionlint
+          "${TMPDIR}/actionlint"
+
+  verify:
+    strategy:
+      fail-fast: false
+      matrix:
+        os:
+          - ubuntu-latest
+          - macos-latest
+          - windows-latest
+    runs-on: ${{ matrix.os }}
+    steps:
+      - name: Disable git core.autocrlf on Windows
+        if: runner.os == 'Windows'
+        shell: bash
+        run: git config --global core.autocrlf false
+
+      - name: Checkout repository
+        uses: actions/checkout@v7
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v6
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: pnpm
+
+      - name: Setup Python
+        uses: actions/setup-python@v7
+        with:
+          python-version: "3.13"
+
+      - name: Check Rust workspace manifest
+        id: has_rust
+        shell: bash
+        run: |
+          if [ -f Cargo.toml ]; then
+            echo "present=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "present=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Setup Rust toolchain
+        if: steps.has_rust.outputs.present == 'true'
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          components: rustfmt, clippy
+
+      - name: Cache Rust build artifacts
+        if: steps.has_rust.outputs.present == 'true'
+        uses: Swatinem/rust-cache@v2
+
+      - name: Install Linux Tauri/HID system dependencies
+        if: runner.os == 'Linux' && steps.has_rust.outputs.present == 'true'
+        shell: bash
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            pkg-config libudev-dev libhidapi-dev libdbus-1-dev \
+            libwebkit2gtk-4.1-dev libgtk-3-dev libayatana-appindicator3-dev \
+            librsvg2-dev libssl-dev libxdo-dev patchelf clang lld llvm
+
+      - name: Install Node dependencies
+        shell: bash
+        run: pnpm install --frozen-lockfile
+
+      - name: Sync generated Agent directories (Linux)
+        if: runner.os == 'Linux'
+        shell: bash
+        run: make sync
+
+      - name: Run full verification pyramid (Linux)
+        if: runner.os == 'Linux'
+        shell: bash
+        run: make verify
+
+      - name: Verify product website (Linux)
+        if: runner.os == 'Linux'
+        shell: bash
+        run: |
+          set -euo pipefail
+          make site-check
+          make site-build
+          pnpm exec biome check --error-on-warnings apps/site
+
+      - name: Run cross-platform Rust, Web, Site, and Firmware checks (macOS/Windows)
+        if: runner.os != 'Linux'
+        shell: bash
+        run: |
+          set -euo pipefail
+          node scripts/verify.mjs --only api
+          node scripts/verify.mjs --only rust
+          node scripts/verify.mjs --only web
+          node scripts/verify.mjs --only firmware
+          pnpm run site:check
+          pnpm run site:build
+          pnpm exec biome check --error-on-warnings apps/site

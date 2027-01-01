@@ -1,0 +1,66 @@
+{
+  "$schema": "https://schema.tauri.app/config/2",
+  "productName": "MM3A Studio",
+  "version": "1.0.0",
+  "identifier": "com.mm3a.studio",
+  "build": {
+    "beforeDevCommand": "pnpm dev",
+    "devUrl": "http://localhost:1420",
+    "beforeBuildCommand": "pnpm build",
+    "frontendDist": "../dist"
+  },
+  "app": {
+    "macOSPrivateApi": true,
+    "withGlobalTauri": false,
+    "windows": [
+      {
+        "label": "main",
+        "title": "MM3A Studio — 水月雨有源监听中枢",
+        "url": "index.html",
+        "width": 1220,
+        "height": 780,
+        "minWidth": 920,
+        "minHeight": 620,
+        "center": true,
+        "resizable": true,
+        "visible": false
+      }
+    ],
+    "security": {
+      "csp": "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' https://mitsukiai.moondroplab.tech https://cdn-service.moondroplab.tech; object-src 'none'; base-uri 'self'; frame-ancestors 'none'"
+    }
+  },
+  "bundle": {
+    "active": true,
+    "targets": "all",
+    "createUpdaterArtifacts": true,
+    "icon": [
+      "icons/32x32.png",
+      "icons/128x128.png",
+      "icons/128x128@2x.png",
+      "icons/icon.icns",
+      "icons/icon.ico",
+      "icons/icon.png"
+    ],
+    "linux": {
+      "deb": {
+        "files": {
+          "/usr/lib/udev/rules.d/70-mm3a-studio.rules": "../../../packaging/linux/70-mm3a-studio.rules"
+        },
+        "postInstallScript": "../../../packaging/linux/postinst.sh"
+      },
+      "rpm": {
+        "files": {
+          "/usr/lib/udev/rules.d/70-mm3a-studio.rules": "../../../packaging/linux/70-mm3a-studio.rules"
+        },
+        "postInstallScript": "../../../packaging/linux/postinst.sh"
+      }
+    }
+  },
+  "plugins": {
+    "updater": {
+      "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IDJENjQxRkNEM0YxMDFFOUYKUldTZkhoQS96UjlrTFZIRjYzME90Y3QyaHZmOHlQNnl3VkI0ZzdpSnZ5ZlZGMTIyVWhybUZaOCsK",
+      "endpoints": ["https://github.com/awsl1414/mm3a-studio/releases/latest/download/latest.json"]
+    }
+  }
+}

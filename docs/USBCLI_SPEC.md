@@ -1,0 +1,137 @@
+# mm3a-usb 日常 CLI 规格
+
+> 状态：草案。基于静态分析，没有实机验证。
+> 目标：在已安装 `v2-mini`（或兼容的新固件）的 MM3A 上，用 USB HID 读写少量状态与灯光。
+
+## 1. 职责
+
+`mm3a-usb` 是一个独立、无守护进程的 Rust 命令行程序。它只做：
+
+- 读取状态快照；
+- 读取左右 VU、综合 VU、采样率等遥测；
+- 读取并设置指示灯亮度；
+- 有界轮询并输出。
+
+它不做：系统音量（由 macOS UAC1 驱动负责）、EQ/PEQ、刷机、OTA、清配对、关机、调试 I2C、账号、社区、AI、后台服务。
+
+## 2. 先决条件
+
+- 设备运行包含 UAC1、静态 `no-idle`、亮度、快照/遥测的最小自定义固件 `v2-mini`；
+- 系统音量应已经作为标准 UAC1 音量出现，不依赖本 CLI；
+- 目标为 macOS 优先。首版不承诺 Windows/Linux；
+- 设备通过 USB 连接，使用 HID Report ID `0x4B`。
+
+如果设备仍是原厂 1.2.5：本 CLI 只能读取原厂已有的部分状态；亮度扩展、`0x26` 快照等会返回不支持，不能假装成功。
+
+## 3. 硬件/固件能力契约
+
+固件侧必须提供：
+
+1. **亮度**：采用仓库现有 `HID 0x25` 的亮度子集；CLI 只发送亮度相关字段，不发送 RGB、VU 律动模式。亮度范围 `0..255`，`0` 最暗/熄灭，`255` 原始最大亮度。
+2. **快照**：`HID 0x26 page=0` 返回 24 字节核心状态。具体字段以 `reference/mm3a-studio/docs/HARDWARE_PROTOCOL_SPEC.md` 的 `0x26` 定义为准。
+3. **遥测**：`HID 0x26 page=1` 返回 VU、采样率、蓝牙等只读字段。也可以实现 `HID 0x3B` 作为快速 VU/采样率读取。
+4. **不修改原厂 BLE F5 保存语义**；日常 CLI 不依赖 BLE。
+
+CLI 不应自行猜测固件是否支持某个扩展；通过读取/回包或固件版本/能力位判定，失败时退出非零。
+
+## 4. 命令
+
+```text
+mm3a-usb info
+mm3a-usb status [--json]
+mm3a-usb watch [--json] [--interval-ms 100]
+mm3a-usb brightness get [--json]
+mm3a-usb brightness set <0..255> [--persist] [--json]
+```
+
+通用选项：
+
+```text
+--device <path>       自动发现失败或有多台设备时指定 HID 路径
+--timeout-ms <n>      单次请求超时；默认 1000，范围 100..5000
+--verbose             仅增加 stderr 诊断，不污染 stdout
+```
+
+行为：
+
+- `info`：列设备路径、VID/PID、固件版本字符串、协议/能力信息，不做写操作。
+- `status`：读取 `0x26 page=0` 和 `page=1`，分别输出 `snapshot` 与 `telemetry`；不得把两次读到的字段伪称为同一时刻的整体原子快照。
+- `watch`：默认每 100 ms 读取 `0x26 page=1` 或 `0x3B`；JSON 模式逐行输出 JSON（JSON Lines）。间隔范围 20..1000 ms。
+- `brightness get`：读当前亮度。
+- `brightness set`：即时改亮度；只有 `--persist` 才写 NVRAM。
+
+## 5. JSON 输出原则
+
+- 顶层必须有 `schema_version` 和 `ok` 字段；错误用结构化对象输出到 stdout 或 stderr（在规格实现时固定一种）。
+- 字段名一经发布保持兼容；新增字段不破坏旧消费者。
+- VU 使用固件的 `u16` 原始量（`0..65535`），若另给百分比必须明确是派生值。
+- 采样率输出 Hz 以及原始码；映射 `0=48000`、`1=44100`、`10=96000`、`11=88200`，未知码保留并标记 `null` 的 `sample_rate_hz`。
+- 不输出极端冗长日志；`watch` 只输出采样行。
+
+## 6. 退出码
+
+| 退出码 | 含义 |
+|---:|---|
+| 0 | 成功 |
+| 1 | 参数或用法错误 |
+| 2 | 未找到设备，或设备被其他进程占用 |
+| 3 | 超时/传输错误 |
+| 4 | 协议错误或设备返回错误码 |
+| 5 | 当前固件不支持所请求功能 |
+| 6 | 安全保护拒绝（例如收到异常响应或身份不符） |
+
+## 7. 默认与技术栈
+
+- Rust stable；
+- `clap` 4（derive）做参数解析；
+- `hidapi` 做 USB HID；
+- `serde` + `serde_json`；
+- `thiserror` 做错误类型，入口可选用 `anyhow`；
+- 首版不需要 Tokio、BLE、数据库、daemon、Tauri、WebView、Python 运行时；
+- 建议作为独立 crate 或 `tools/usbcli/` 下的独立工程；不要依赖完整 `mm3a-studio` 应用 crate。
+
+参考实现方式：可以把 `reference/mm3a-studio/crates/mm3a-protocol` 中仅与 `0x25`/`0x26`/`0x3B` 相关的编解码复制到自有 `protocol` 模块，并写固定十六进制测试向量。
+
+## 8. Gate 0：先证明能读回包
+
+在写完整 CLI 前，必须先写一个最小只读探针并运行（只读，不刷机）：
+
+1. 用 `hidapi` 打开 MM3A 的 vendor HID collection；
+2. 发送 `HID 0x26 page=0` 或 `page=1`；
+3. 确认 `read_timeout` 能收到带 Report ID `0x4B` 的回包；
+4. 失败时记录 `errno`/超时/描述符细节，不自动改走其他未经批准的方式。
+
+已知冲突：
+
+- 旧研究记录 IOKit 原生 HID 读取从未收到输入报告，只有 Chrome WebHID 收到；
+- 上游 Rust 项目却使用 `hidapi` 的 `read_timeout`。
+
+若原生 HID 读不到：
+
+- 方案 A：在 `v2-mini` 中调整 HID 输入报告声明，使其可被 macOS 原生栈接收；必须重新测试官方 WebHID；
+- 方案 B：使用 BLE GATT 作为自定义控制/遥测通道；会引入 BLE 并发和 USB 模式保活，需用户批准；
+- 方案 C：暂缓遥测，只完成系统音量和亮度（若亮度回包也需要读，则仍需解决）。
+
+Gate 0 未通过前，`watch`/`status` 的完成只能算 mock 验证，不能宣称实机可用。
+
+## 9. 验收
+
+- [ ] `info` 无写操作，设备不在时退出 2。
+- [ ] `status --json` 字段稳定；stdout 无诊断文本。
+- [ ] `brightness set 0/128/255` 可见生效。
+- [ ] 默认不改写 Flash；`--persist` 后重启保留。
+- [ ] `watch` 在 20–1000 ms 间隔下不积累大量历史回包，不无限阻塞。
+- [ ] 超时返回 3，不挂死。
+- [ ] 只发送 `0x25` 亮度、`0x26` 读、可选 `0x3B` 读；没有 raw 写入、OTA、清配对、关机。
+- [ ] 官方网页版同时打开时行为可预期（无法独占则明确报错，不抢写）。
+- [ ] 全部单元测试使用 mock HID；实机测试需用户明确授权。
+
+## 10. 相关参考
+
+- `reference/mm3a-studio/docs/HARDWARE_PROTOCOL_SPEC.md`
+- `reference/mm3a-studio/apps/studio/src/lib/stores/device/capabilities.ts`
+- `reference/mm3a-studio/crates/mm3a-protocol/src/hid.rs`
+- `reference/mm3a-studio/crates/mm3a-transport/src/native_hid.rs`
+- `reference/mm3a-studio/firmware/patches/src/module_b_hid.S`
+- `reference/mm3a-studio/firmware/patches/src/module_v21_ext.S`
+

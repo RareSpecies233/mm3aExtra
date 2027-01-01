@@ -1,0 +1,284 @@
+<div align="center">
+
+<img src="apps/studio/public/favicon.svg" alt="MM3A Studio Logo" width="76" height="76" />
+
+<h1>MM3A Studio</h1>
+
+<p>
+  <strong>The all-in-one cross-platform console for MOONDROP MM3A desktop monitors — works out of the box with no flashing required, and unlocks 18-band hardware EQ and pop-free source switching on demand</strong>
+</p>
+
+<p>
+  macOS · Windows · Linux · iPhone · Android · CLI ｜ 100% Open Source &amp; Free · Zero Telemetry
+</p>
+
+<p>
+  <a href="./README.md">简体中文</a> ·
+  <strong>English</strong> ·
+  <a href="https://awsl1414.github.io/mm3a-studio/">Website</a> ·
+  <a href="#-why-upgrade-from-the-stock-app">Why MM3A Studio</a> ·
+  <a href="#-quick-download-and-setup">Download</a> ·
+  <a href="https://awsl1414.github.io/mm3a-studio/compare.html">Full Comparison</a> ·
+  <a href="#-support-the-project">Sponsor</a>
+</p>
+
+<p>
+  <a href="https://github.com/awsl1414/mm3a-studio/releases"><img src="https://img.shields.io/github/v/release/awsl1414/mm3a-studio?style=flat-square&label=Release&color=0ea5e9" alt="GitHub Release" /></a>
+  <a href="https://github.com/awsl1414/mm3a-studio/actions/workflows/ci.yml"><img src="https://github.com/awsl1414/mm3a-studio/actions/workflows/ci.yml/badge.svg" alt="CI Status" /></a>
+  <img src="https://img.shields.io/badge/Platforms-macOS%20%7C%20Win%20%7C%20Linux%20%7C%20Android%20%7C%20iOS-1e293b?style=flat-square" alt="Platforms" />
+  <a href="https://github.com/awsl1414/homebrew-tap"><img src="https://img.shields.io/badge/Homebrew-awsl1414%2Ftap-f59e0b?style=flat-square&logo=homebrew&logoColor=white" alt="Homebrew Tap" /></a>
+  <img src="https://img.shields.io/badge/License-MIT-10b981?style=flat-square" alt="MIT License" />
+</p>
+
+<p>
+  <sub><strong>Unofficial Notice:</strong> Independent open-source community project, not affiliated with or endorsed by MOONDROP. All product names and trademarks belong to their respective owners.</sub>
+</p>
+
+<br />
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/assets/showcase/hero-desktop-dark.webp" />
+  <source media="(prefers-color-scheme: light)" srcset="docs/assets/showcase/hero-desktop-light.webp" />
+  <img src="docs/assets/showcase/hero-desktop-dark.webp" alt="MM3A Studio Desktop Console (Adaptive Light/Dark)" width="100%" />
+</picture>
+
+</div>
+
+---
+
+## ✨ Why Upgrade from the Stock App
+
+> **Zero Forced Flashing**: Install and control your stock MM3A speaker immediately with no firmware changes. Whenever you want 18-band hardware EQ, pop-free source switching, and precision L/R balance, upgrade wirelessly over Bluetooth—and restore stock firmware anytime.
+
+| Feature           | Stock App      | No-Flash Stock       | With v2 Firmware     |
+| :---------------- | :------------- | :------------------- | :------------------- |
+| Platforms         | Mobile only    | Desktop, Mobile, CLI | All + live telemetry |
+| Hardware EQ       | 9-band sliders | 8-band FR + AutoEQ   | 18-band + room cal   |
+| Source Switching  | Pops & drops   | Dual USB + BT link   | Pop-free, rock-solid |
+| Hardware Controls | Basic only     | L/R swap, mute beeps | OS vol, balance, LED |
+| Community & AI    | Overwrites EQ  | Safe audition + AI   | 18-band AI guidance  |
+| Safety & Privacy  | Closed source  | Open source, private | Safe OTA + rollback  |
+
+Two optional wireless firmware tracks are available: **v2-lite** focuses on pop-free soft-mute switching, direct 5-input switching, and native OS volume keys; **v2-full** unlocks full 18-band hardware EQ, 0.05 dB L/R balance, mono monitoring, and LED dimming/blackout—with one-click rollback to stock anytime.
+
+👉 **[View the Full 8-Category Feature & Firmware Comparison Matrix (including Developer Debug track) →](https://awsl1414.github.io/mm3a-studio/compare.html)**
+
+---
+
+## 🚀 Quick Download and Setup
+
+### Option 1: One-Line Install via Homebrew (macOS / Linux)
+
+```bash
+# Add the community tap and trust it (required once on Homebrew 5.x)
+brew tap awsl1414/tap
+brew trust awsl1414/tap
+brew install --cask mm3a-studio
+
+# Install the standalone CLI tool (macOS / Linux)
+brew install mm3a-cli
+
+# Upgrade anytime
+brew upgrade --cask mm3a-studio && brew upgrade mm3a-cli
+```
+
+### Option 2: Download Official `v1.0.0` Installers (All 6 Platforms)
+
+Download pre-built official packages from [**GitHub Releases (v1.0.0)**](https://github.com/awsl1414/mm3a-studio/releases) or the [**Official Website**](https://awsl1414.github.io/mm3a-studio/):
+
+| Platform    | Official Release (`v1.0.0`)                 | Highlights & First-Launch Tips                                                                                                                                                          |
+| :---------- | :------------------------------------------ | :-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **macOS**   | `MM3A-Studio-v1.0.0-aarch64.dmg`            | USB-C & Bluetooth dual connection with built-in auto-updates; if macOS warns about an unverified developer on first launch, run `xattr -cr "/Applications/MM3A Studio.app"` in Terminal |
+| **Windows** | `MM3A-Studio-v1.0.0-x64-setup.exe` / `.msi` | USB-C & Bluetooth dual connection with built-in auto-updates, startup launch, and tray popover                                                                                          |
+| **Linux**   | `.deb` / `.rpm` / `.AppImage`               | Packages configure non-root USB access automatically out of the box, with desktop global shortcuts                                                                                      |
+| **Android** | `MM3A-Studio-v1.0.0-arm64-v8a.apk`          | Wireless Bluetooth & wired USB-C (OTG) direct connection, release-signed installer                                                                                                      |
+| **iOS**     | `MM3A-Studio-v1.0.0-ios*.ipa`               | Pure wireless Bluetooth connection (no cable needed), sideloadable with a free personal Apple ID                                                                                        |
+| **CLI**     | `mm3a-cli-v1.0.0-<target>.tar.gz` / `.zip`  | Scriptable automation with standard JSON output for Raycast, Alfred, and Stream Deck                                                                                                    |
+
+### Platform Support & Verification Status
+
+| Platform                  | Verification Status         | Notes                                              |
+| :------------------------ | :-------------------------- | :------------------------------------------------- |
+| **macOS (Apple Silicon)** | Hardware verified           | Tested on physical MM3A via USB, BLE & v2 OTA      |
+| **Android (ARM64)**       | Hardware verified           | Tested on physical MM3A via BLE, USB-C & v2 OTA    |
+| **iOS (Sideload)**        | Simulator & CI verified     | Personal Apple ID sideload, BLE feedback welcome   |
+| **Windows (x64)**         | CI build / feedback welcome | Automated builds pass, awaiting more real hardware |
+| **Linux (x64)**           | CI build / feedback welcome | Automated builds pass, awaiting more distros       |
+| **CLI (`mm3a-cli`)**      | Verified on macOS           | Windows and Linux binaries built via CI            |
+
+### Two Ways to Use It (Decide in 10 Seconds)
+
+- **Plug-and-Play on Stock Firmware (Recommended for Beginners)**: Install the app, connect over USB-C or Bluetooth, and start right away—no firmware changes needed to control your speaker, tune 8-band EQ with AutoEQ, audition MOONDROP community presets safely, and consult the read-only AI acoustic advisor.
+- **Unlock Full Hardware Potential Wirelessly (Recommended for Enthusiasts)**: Open the built-in Firmware Upgrade Wizard, unplug the USB-C cable as guided, and upgrade safely over Bluetooth:
+  - **`v2-lite` (Clean & Pop-Free)**: Smooth soft-mute transitions that eliminate switching pops and thumps, native desktop keyboard volume keys, and direct 5-input switching.
+  - **`v2-full` (Full Unlock)**: Includes everything in `v2-lite` plus 18-band hardware EQ (real-time preview runs in speaker memory without wearing out storage chip lifespan), 0.05 dB precision L/R balance, mono monitoring, LED dimming/blackout, and low-latency Bluetooth gaming mode.
+  - You can restore official MOONDROP stock firmware over Bluetooth in one click at any time.
+
+---
+
+## 📸 Interface Showcase
+
+### 18-Band Hardware EQ, AutoEQ & MOONDROP Community
+
+<p align="center">
+  <img src="docs/assets/showcase/peq-18band-workbench.webp" alt="18-Band Hardware EQ, AutoEQ and MOONDROP Community Workbench" width="100%" />
+</p>
+
+### Effortless Control on iPhone & Android
+
+<p align="center">
+  <img src="docs/assets/showcase/mobile-ios-showcase.webp" alt="iPhone and Android Mobile Interface Showcase" width="100%" />
+</p>
+
+### Menu Bar Quick Popover & Acoustic Companion
+
+<p align="center">
+  <img src="docs/assets/showcase/desktop-ecosystem-showcase.webp" alt="Menu Bar Quick Popover, Acoustic Companion and Android Showcase" width="100%" />
+</p>
+
+---
+
+## 🛡️ Built for Peace of Mind
+
+- **Lightweight & Effortless**: Virtually zero background power draw on desktop, quick connection on launch, and fluid real-time dragging across all 18 EQ bands—with native macOS Liquid Glass, one-click Pure Monitor mode, and battery-friendly mobile apps.
+- **Multi-Layer Anti-Brick Safety**: Automatically checks your connection before wireless upgrades (blocking risky AUX or wired USB states); protects your tweeters with built-in crossover safety limits and anti-clipping pre-gain; every firmware release passes offline anti-brick simulation checks and supports one-click rollback to stock firmware.
+- **Read-Only AI Advisor — Suggestions Only, Never Touches Hardware**: Supports OpenAI, Anthropic, Gemini, and local models to explain frequency curves and diagnose muddy vocals or boomy bass; architecturally isolated from hardware writes so it can never alter your speaker without you.
+- **100% Open Source, Free & Zero Telemetry**: Credentials and API keys stay encrypted in your operating system keychain and are never sent to third parties; exiting community preset previews restores your previous tuning completely; honest hardware controls with zero fake switches. _(Independent community project, not affiliated with MOONDROP.)_
+
+---
+
+## ☕ Support the Project
+
+<div align="center">
+
+If **MM3A Studio** has improved your desktop listening experience or solved daily source-switching and volume frustrations on your MM3A, consider giving the repo a **⭐ Star** or buying the author a coffee.
+
+All source code, free installers, wireless firmware tools, and documentation remain **100% open source, forever free, with zero ads and zero telemetry**.
+
+<br />
+
+<img src="docs/assets/sponsor/wechat-reward.jpg" alt="WeChat Reward QR Code" width="220" />
+
+<p><sub>Scan via WeChat to support development · Thank you to every audiophile and open-source contributor</sub></p>
+
+</div>
+
+---
+
+## 🛠️ For Developers: Architecture, Verification & Docs
+
+> This section is for contributors, security verification, and firmware researchers. Everyday listeners don't need any of these internals.
+
+<details>
+<summary><strong>System Architecture &amp; Tech Stack (Rust · Tauri 2 · Svelte 5 · Custom Firmware Toolchain)</strong></summary>
+
+<br />
+
+The core engine is written in **Rust Edition 2024** (`unsafe_code = "forbid"`, zero `unwrap()`/`panic!`), paired with **Tauri 2 + Svelte 5** frontends. The custom firmware toolchain builds declarative offline patches for **BT8961B (RV32IMC) + dual ACM8625S** gated by instruction-level Unicorn simulation; this repository never distributes proprietary firmware binaries (`*.fot` / `*.bin` / `*.elf`).
+
+```mermaid
+flowchart LR
+  subgraph UI["Cross-Platform UI (Tauri 2 + Svelte 5)"]
+    Main["Desktop Console (main)"]
+    Tray["Menu Bar Popover (popover)"]
+    Mascot["Transparent Companion (mascot)"]
+    Mobile["iOS / Android Native Apps"]
+    CLI["mm3a-cli (--json)"]
+  end
+
+  subgraph Core["Rust Edition 2024 Engine (Zero unsafe / Zero panic)"]
+    Daemon["mm3a-daemon (Single-Owner Arbitration)"]
+    Engine["mm3a-core (Dual-Track Capabilities)"]
+    Proto["mm3a-protocol & mm3a-fot (Pure Protocol)"]
+    Hub["mm3a-community (Audition Sandbox)"]
+    AI["mm3a-ai (Read-Only Firewall)"]
+    Store["mm3a-storage (SQLite WAL + OS Keychain)"]
+  end
+
+  subgraph Hardware["MOONDROP MM3A Hardware (BT8961B + Dual ACM8625S)"]
+    HID["USB-C HID / UAC1"]
+    BLE["BLE GATT (GAIA / Safe Wireless OTA)"]
+    FW["Stock Firmware or Custom v2"]
+  end
+
+  Main --> Engine
+  Tray --> Engine
+  Mascot --> Engine
+  Mobile --> Engine
+  CLI --> Daemon
+  Daemon --> Engine
+  Engine --> Proto
+  Engine --> Hub
+  Engine --> AI
+  Engine --> Store
+  Proto --> HID
+  Proto --> BLE
+  HID --> FW
+  BLE --> FW
+```
+
+</details>
+
+<details>
+<summary><strong>Package Cryptographic Verification Commands (Sigstore / SLSA · v1.0.0)</strong></summary>
+
+<br />
+
+Every GitHub Release package, `latest.json`, and `SHA256SUMS.txt` ships with official **GitHub Sigstore / SLSA Build Provenance** attestations verifiable via `gh`:
+
+```bash
+gh attestation verify MM3A-Studio-v1.0.0-aarch64.dmg -R awsl1414/mm3a-studio
+gh attestation verify SHA256SUMS.txt -R awsl1414/mm3a-studio
+```
+
+Desktop builds include `tauri-plugin-updater` with **Ed25519 Minisign** signature verification (`Stable` / `Pre-release` channels) and automatically block app updates or restarts while a wireless firmware upgrade is in progress. See [docs/RELEASE_SIGNING.md](./docs/RELEASE_SIGNING.md) for the complete signing and verification guide.
+
+</details>
+
+<details>
+<summary><strong>Local Development Build &amp; Verification Commands</strong></summary>
+
+<br />
+
+```bash
+# Install Node workspace tooling (pnpm + rulesync + openspec + biome)
+pnpm install
+
+# Install isolated Python Unicorn simulation environment (.venv)
+uv sync --group sim
+
+# Sync generated multi-agent rules, skills, and hooks (never edit generated dirs by hand)
+make sync
+
+# Run the full parallel verification gate
+make verify
+
+# Run targeted domain checks
+node scripts/verify.mjs --only agents
+node scripts/verify.mjs --only spec
+node scripts/verify.mjs --only api
+node scripts/verify.mjs --only rust
+node scripts/verify.mjs --only web
+node scripts/verify.mjs --only firmware
+```
+
+</details>
+
+### Developer Documentation
+
+| Document                                                                       | Scope                                                                                 |
+| :----------------------------------------------------------------------------- | :------------------------------------------------------------------------------------ |
+| [docs/ARCHITECTURE.md](./docs/ARCHITECTURE.md)                                 | Monorepo layering, 3-window desktop architecture, transport arbitration & reliability |
+| [docs/HARDWARE_PROTOCOL_SPEC.md](./docs/HARDWARE_PROTOCOL_SPEC.md)             | Hardware BOM, `.fot` container, HID / UAC1 / BLE GAIA protocol & errata SSOT          |
+| [docs/FEATURE_TREE.md](./docs/FEATURE_TREE.md)                                 | 5-platform feature tree, dual-track capability matrix & explicit non-goals            |
+| [docs/ROADMAP.md](./docs/ROADMAP.md)                                           | Phased milestones & real-hardware verification gates                                  |
+| [docs/MOONDROP_COMMUNITY_API.md](./docs/MOONDROP_COMMUNITY_API.md)             | Official MOONDROP Hub API contract & regional endpoints                               |
+| [docs/REAL_DEVICE_VERIFICATION_SOP.md](./docs/REAL_DEVICE_VERIFICATION_SOP.md) | Physical MM3A speaker verification SOP & bidirectional rollback sign-off              |
+| [docs/RELEASE_SIGNING.md](./docs/RELEASE_SIGNING.md)                           | Release signing status, SLSA attestation commands & maintainer setup                  |
+| [CONTRIBUTING.md](./CONTRIBUTING.md)                                           | Contributor guide, workflow rules & verification gates                                |
+| [SECURITY.md](./SECURITY.md)                                                   | Hardware safety boundaries, OTA precautions & private vulnerability reporting         |
+| [CHANGELOG.md](./CHANGELOG.md)                                                 | Release history & detailed engineering changelog                                      |
+
+<div align="center">
+  <sub>Licensed under the <strong>MIT License</strong> · Independent open-source community project, not affiliated with or endorsed by MOONDROP. All product names and trademarks belong to their respective owners.</sub>
+</div>

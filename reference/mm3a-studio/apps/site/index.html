@@ -1,0 +1,193 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>MM3A Studio — 水月雨 MOONDROP MM3A 跨平台监听控制软件与 18 段 PEQ 调音工作台</title>
+    <meta
+      name="description"
+      content="MM3A Studio 是面向水月雨 MOONDROP MM3A (MD-SP-007) 桌面监听音箱的开源免费跨平台控制软件，支持 macOS、Windows、Linux、Android、iOS、命令行与 Homebrew 一键安装。免刷机开箱可用，并支持纯蓝牙无线安全升级解锁 18 段硬件 PEQ、一键 AutoEQ、0.05 dB 左右声道平衡与切源防爆音。"
+    />
+    <meta
+      name="keywords"
+      content="水月雨 MM3A, MOONDROP MM3A, MD-SP-007, MM3A Studio, 18 段 PEQ, AutoEQ, 参数均衡器, 桌面监听音箱软件, 防爆音, 纯蓝牙无线升级, macOS, Windows, Linux, Android, iOS, 开源免费, Homebrew"
+    />
+    <meta name="robots" content="index, follow, max-image-preview:large" />
+    <meta name="author" content="awsl1414" />
+    <link rel="canonical" href="https://awsl1414.github.io/mm3a-studio/" />
+    <link rel="manifest" href="./site.webmanifest" />
+    <link rel="icon" type="image/svg+xml" href="./favicon.svg" />
+    <link rel="apple-touch-icon" href="./favicon.svg" />
+
+    <meta name="theme-color" content="#f4f5f8" media="(prefers-color-scheme: light)" />
+    <meta name="theme-color" content="#0b0e14" media="(prefers-color-scheme: dark)" />
+
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="MM3A Studio" />
+    <meta property="og:title" content="MM3A Studio — 水月雨 MOONDROP MM3A 跨平台监听控制与调音工作台" />
+    <meta
+      property="og:description"
+      content="全 5 端原生覆盖（macOS / Windows / Linux / Android / iOS）与命令行工具，免刷机开箱可用，支持 18 段硬件 PEQ、0.05 dB 左右平衡、切源防爆音、水月雨社区无损试听、只读 AI 声学顾问与纯蓝牙无线安全升级。"
+    />
+    <meta property="og:url" content="https://awsl1414.github.io/mm3a-studio/" />
+    <meta property="og:image" content="https://awsl1414.github.io/mm3a-studio/og-cover.png" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta
+      property="og:image:alt"
+      content="MM3A Studio 跨平台声学监听工作台封面：展示 macOS 桌面主控台、iOS 18 段参数均衡界面与核心功能"
+    />
+    <meta property="og:locale" content="zh_CN" />
+    <meta property="og:locale:alternate" content="en_US" />
+
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content="MM3A Studio — 水月雨 MOONDROP MM3A 跨平台控制与调音软件" />
+    <meta
+      name="twitter:description"
+      content="macOS / Windows / Linux / Android / iOS 全端原生开源免费，解锁 18 段硬件 PEQ、0.05 dB 左右声道平衡、切源防爆音与纯蓝牙无线安全升级。"
+    />
+    <meta name="twitter:image" content="https://awsl1414.github.io/mm3a-studio/og-cover.png" />
+    <meta
+      name="twitter:image:alt"
+      content="MM3A Studio 跨平台声学监听工作台封面与界面预览"
+    />
+
+    <script type="application/ld+json">
+      {
+        "@context": "https://schema.org",
+        "@type": "SoftwareApplication",
+        "name": "MM3A Studio",
+        "alternateName": ["水月雨 MM3A 声学监听工作台", "MOONDROP MM3A Studio"],
+        "description": "面向水月雨 MOONDROP MM3A (MD-SP-007) 桌面有源监听音箱的开源免费跨平台控制软件、水月雨社区客户端、只读 AI 声学助手与纯蓝牙无线安全升级平台。",
+        "operatingSystem": "macOS, Windows, Linux, Android, iOS",
+        "applicationCategory": "MultimediaApplication",
+        "softwareVersion": "1.0.0",
+        "url": "https://awsl1414.github.io/mm3a-studio/",
+        "downloadUrl": "https://github.com/awsl1414/mm3a-studio/releases/latest",
+        "codeRepository": "https://github.com/awsl1414/mm3a-studio",
+        "license": "https://github.com/awsl1414/mm3a-studio/blob/main/LICENSE",
+        "image": "https://awsl1414.github.io/mm3a-studio/og-cover.png",
+        "author": {
+          "@type": "Person",
+          "name": "awsl1414",
+          "url": "https://github.com/awsl1414"
+        },
+        "offers": [
+          {
+            "@type": "Offer",
+            "price": "0",
+            "priceCurrency": "CNY",
+            "availability": "https://schema.org/InStock"
+          },
+          {
+            "@type": "Offer",
+            "price": "0",
+            "priceCurrency": "USD",
+            "availability": "https://schema.org/InStock"
+          }
+        ],
+        "featureList": [
+          "macOS、Windows、Linux、Android、iOS 与命令行全平台原生覆盖，开源免费且零遥测",
+          "USB-C 有线与蓝牙无线无缝协同，原生轻巧常驻后台省电不打扰",
+          "解锁对称 18 段硬件 PEQ、内存即时试听（不损耗存储寿命）与高音单元分频安全保护",
+          "一键 AutoEQ 自动调音、房间麦克风校准护栏与 Equalizer APO / REW 曲线导入导出",
+          "0.05 dB 超精细左右声道平衡、单声道相位监听、左右声道安全互换与面板指示灯无级调光",
+          "静音无爆音五路输入直切、快速切源防断联与原生系统键盘音量键直控",
+          "水月雨社区调音无损试听（退出自动还原）与支持云端/局域网模型的只读 AI 声学顾问",
+          "每版固件出厂前全自动离线防变砖模拟验证、纯蓝牙无线安全升级与一键无损恢复原厂"
+        ]
+      }
+    </script>
+
+    <script type="application/ld+json">
+      {
+        "@context": "https://schema.org",
+        "@type": "FAQPage",
+        "mainEntity": [
+          {
+            "@type": "Question",
+            "name": "不刷固件也能直接用吗？有哪些功能开箱可用？",
+            "acceptedAnswer": {
+              "@type": "Answer",
+              "text": "完全可以。装好 MM3A Studio 连上音箱即可开箱使用原厂 8 段参数均衡与实时曲线、一键 AutoEQ 与房间校准、水月雨社区无损试听、只读 AI 声学顾问、永久关闭提示音、Sony LDAC 开关与蓝牙左右声道互换，并且软件会自动保护音箱内置存储寿命。"
+            }
+          },
+          {
+            "@type": "Question",
+            "name": "为什么停留在原厂固件时，软件不让连续拖动音量条？",
+            "acceptedAnswer": {
+              "@type": "Answer",
+              "text": "MM3A 内置存储芯片无法更换，而原厂固件每次通过软件改音量都会直接写入存储芯片，频繁拖动会加速损耗寿命。MM3A Studio 在原厂状态下会自动帮您拦住这种高损耗写入；当您升级到轻量版或全能版固件后，音量调节全程在内存中实时生效，就能放心使用电脑音量键与软件音量条了。"
+            }
+          },
+          {
+            "@type": "Question",
+            "name": "无线升级固件安全吗？为什么升级前必须拔掉 USB-C 线？",
+            "acceptedAnswer": {
+              "@type": "Answer",
+              "text": "很安全。每版固件出厂前都会经过全自动离线防变砖模拟验证，升级过程中也随时可以一键无损恢复原厂。因为音箱在写入新固件时只保留了蓝牙升级通道，如果在升级时插着 USB-C 线可能引发通信干扰，所以向导会提醒您在交流供电下先拔掉 USB-C 线，全程用纯蓝牙无线完成升级。"
+            }
+          },
+          {
+            "@type": "Question",
+            "name": "为什么安装包里没有自带原厂固件文件？",
+            "acceptedAnswer": {
+              "@type": "Answer",
+              "text": "出于版权合规与安全透明原则，MM3A Studio 绝不直接分发水月雨官方专有固件文件。需要升级时，只需在软件里导入您本地的官方 1.2.5 原厂文件，软件会在核对文件完整无误后，离线在您的电脑或手机本地自动合成新版本。"
+            }
+          },
+          {
+            "@type": "Question",
+            "name": "我的调音预设、房间测量数据或 AI 对话会被上传收集吗？",
+            "acceptedAnswer": {
+              "@type": "Answer",
+              "text": "不会。软件完全开源且零统计、零广告、零后台上报，您的调音预设与偏好全部保存在本地。只有当您主动登录水月雨社区同步收藏，或主动填写自己的 AI 接口发起咨询时，才会连接您指定的服务；并且 AI 顾问严格保持只读，绝不会擅自改动音箱设置。"
+            }
+          },
+          {
+            "@type": "Question",
+            "name": "这是水月雨官方出品的软件吗？遇到问题去哪反馈？",
+            "acceptedAnswer": {
+              "@type": "Answer",
+              "text": "不是。MM3A Studio 是由社区爱好者独立开发与维护的免费开源项目，与水月雨（MOONDROP）没有官方或商业隶属关系。全部源代码与使用指南公开托管在 GitHub，欢迎随时在 Issues 反馈问题或提出新点子。"
+            }
+          }
+        ]
+      }
+    </script>
+
+    <script>
+      (() => {
+        try {
+          const savedMode = localStorage.getItem('mm3a-site-appearance');
+          const mode =
+            savedMode === 'light' || savedMode === 'dark' || savedMode === 'system'
+              ? savedMode
+              : 'system';
+          const systemDark = window.matchMedia('(prefers-color-scheme: dark)').matches;
+          const resolved = mode === 'system' ? (systemDark ? 'dark' : 'light') : mode;
+          const root = document.documentElement;
+          root.dataset.appearance = mode;
+          root.dataset.scheme = resolved;
+
+          const savedLocale = localStorage.getItem('mm3a-site-locale');
+          if (savedLocale === 'en-US' || savedLocale === 'zh-CN') {
+            root.lang = savedLocale;
+          } else if (
+            typeof navigator !== 'undefined' &&
+            navigator.language &&
+            !navigator.language.toLowerCase().startsWith('zh')
+          ) {
+            root.lang = 'en-US';
+          }
+        } catch {
+          // 存储受限时安全回退至媒体查询
+        }
+      })();
+    </script>
+  </head>
+  <body>
+    <div id="app"></div>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>

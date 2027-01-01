@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="44" height="44" viewBox="0 0 22 22" fill="none">
+  <title>MM3A Studio macOS Menu Bar Template Icon</title>
+  <!-- Pure #000000 symmetrical monochrome silhouette for macOS NSImage.isTemplate = true (22x22 pt / 44x44 px @2x) -->
+  <rect
+    x="2.8"
+    y="2.8"
+    width="16.4"
+    height="16.4"
+    rx="4.1"
+    stroke="#000000"
+    stroke-width="1.35"
+  />
+  <!-- Centered upper tweeter waveguide ring -->
+  <circle cx="11" cy="6.25" r="1.25" stroke="#000000" stroke-width="1.0" />
+  <!-- Centered main mid-woofer surround & voice-coil core -->
+  <circle cx="11" cy="12.1" r="2.8" stroke="#000000" stroke-width="1.15" />
+  <circle cx="11" cy="12.1" r="1.0" fill="#000000" />
+  <!-- Centered bottom status micro-lightbar -->
+  <rect x="8.9" y="16.5" width="4.2" height="1.0" rx="0.5" fill="#000000" />
+</svg>

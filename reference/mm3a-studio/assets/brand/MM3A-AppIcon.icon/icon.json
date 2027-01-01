@@ -1,0 +1,86 @@
+{
+  "fill": {
+    "linear-gradient": [
+      "extended-srgb:0.10196,0.12549,0.18824,1.00000",
+      "extended-srgb:0.03529,0.04706,0.07843,1.00000"
+    ]
+  },
+  "fill-specializations": [
+    {
+      "appearance": "dark",
+      "value": {
+        "linear-gradient": [
+          "extended-srgb:0.06667,0.08235,0.12549,1.00000",
+          "extended-srgb:0.01961,0.02745,0.04706,1.00000"
+        ]
+      }
+    }
+  ],
+  "groups": [
+    {
+      "layers": [
+        {
+          "glass": true,
+          "image-name": "status-led.svg",
+          "name": "Ice-Cyan Status Lightbar"
+        },
+        {
+          "glass": true,
+          "image-name": "woofer-core.svg",
+          "name": "Champagne-Gold Voice Coil"
+        }
+      ],
+      "lighting": "individual",
+      "name": "Acoustic Accents",
+      "shadow": {
+        "kind": "neutral",
+        "opacity": 0.42
+      },
+      "specular": true,
+      "translucency": {
+        "enabled": true,
+        "value": 0.12
+      }
+    },
+    {
+      "layers": [
+        {
+          "glass": true,
+          "image-name": "driver-rings.svg",
+          "name": "CNC Titanium Driver Bezels"
+        }
+      ],
+      "lighting": "combined",
+      "name": "Transducer Chassis",
+      "shadow": {
+        "kind": "neutral",
+        "opacity": 0.5
+      },
+      "specular": true,
+      "translucency": {
+        "enabled": true,
+        "value": 0.18
+      }
+    },
+    {
+      "layers": [
+        {
+          "glass": false,
+          "image-name": "baffle-well.svg",
+          "name": "Sculpted CNC Acoustic Baffle"
+        }
+      ],
+      "lighting": "combined",
+      "name": "Baffle Base",
+      "shadow": {
+        "kind": "none",
+        "opacity": 0
+      },
+      "specular": false
+    }
+  ],
+  "supported-platforms": {
+    "circles": ["watchOS"],
+    "squares": "shared"
+  }
+}
