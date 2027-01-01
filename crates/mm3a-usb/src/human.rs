@@ -317,6 +317,32 @@ pub fn master_volume_bar(volume: u8, width: usize) -> String {
     )
 }
 
+/// 前置增益条的视觉范围：-24 dB（空）… 0 dB（满）。实际 dB 值仍按快照原值显示，
+/// 低于 -24 dB（协议允许低至 -128 dB）时条为空，不做数值截断。
+const PRE_GAIN_BAR_MIN_DB: f32 = -24.0;
+const PRE_GAIN_BAR_MAX_DB: f32 = 0.0;
+
+/// 前置增益（≤ 0 dB，越接近 0 dB 条越满）到固定宽度条。
+#[must_use]
+#[allow(
+    clippy::cast_possible_truncation,
+    clippy::cast_sign_loss,
+    clippy::cast_precision_loss
+)]
+pub fn pre_gain_bar(db: f32, width: usize) -> String {
+    if width == 0 {
+        return String::new();
+    }
+    if !db.is_finite() {
+        return "░".repeat(width);
+    }
+    let clamped = db.clamp(PRE_GAIN_BAR_MIN_DB, PRE_GAIN_BAR_MAX_DB);
+    let fraction = (clamped - PRE_GAIN_BAR_MIN_DB) / (PRE_GAIN_BAR_MAX_DB - PRE_GAIN_BAR_MIN_DB);
+    let filled = (fraction * width as f32).round().max(0.0) as usize;
+    let filled = filled.min(width);
+    format!("{}{}", "█".repeat(filled), "░".repeat(width - filled))
+}
+
 /// 全屏 `watch` 一帧所需的全部信息。
 pub struct WatchScreen<'a> {
     pub firmware_version: Option<&'a str>,
@@ -374,6 +400,15 @@ pub fn render_watch_screen(frame: &WatchScreen<'_>) -> String {
     lines.push(format!(
         "主音量  {volume_bar}  {volume_text:<5}  ·  静音：{muted_text}"
     ));
+    let (pre_gain_bar_text, pre_gain_text) = match frame.snapshot {
+        Some(snapshot) => {
+            let bar = pre_gain_bar(snapshot.pre_gain_db, 16);
+            let bar = if style.color { style.info(&bar) } else { bar };
+            (bar, format!("{:+.2} dB", snapshot.pre_gain_db))
+        }
+        None => ("░".repeat(16), "—".to_owned()),
+    };
+    lines.push(format!("前置增益  {pre_gain_bar_text}  {pre_gain_text}"));
     lines.push(String::new());
     for (label, value) in [
         ("左声道", telemetry.left),

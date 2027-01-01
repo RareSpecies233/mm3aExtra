@@ -2013,6 +2013,7 @@ mod human_ui_tests {
             "序号 3",
             "已运行 1.5 秒",
             "主音量  ████████████░░░░  12/16  ·  静音：否",
+            "前置增益  ███████████████░  -1.00 dB",
             "左声道",
             "右声道",
             "综合",
@@ -2060,6 +2061,7 @@ mod human_ui_tests {
         assert!(screen_clipped.contains("削波：\x1b[1;31m是\x1b[0m"));
         assert!(screen_clipped.contains("本次次数：5"));
         assert!(screen_clipped.contains("主音量  ░░░░░░░░░░░░░░░░  —"));
+        assert!(screen_clipped.contains("前置增益  ░░░░░░░░░░░░░░░░  —"));
         assert!(screen_clipped.contains("静音：—"));
 
         let mut muted_raw = snapshot_frame();
@@ -2086,6 +2088,19 @@ mod human_ui_tests {
         assert_eq!(human::master_volume_bar(3, 16), "███░░░░░░░░░░░░░");
         assert_eq!(human::master_volume_bar(200, 16), "█".repeat(16));
         assert_eq!(human::master_volume_bar(5, 0), "");
+    }
+
+    #[test]
+    fn pre_gain_bar_uses_minus_24_to_0_db_visual_range() {
+        assert_eq!(human::pre_gain_bar(0.0, 16), "█".repeat(16));
+        assert_eq!(human::pre_gain_bar(-24.0, 16), "░".repeat(16));
+        assert_eq!(human::pre_gain_bar(-30.0, 16), "░".repeat(16));
+        assert_eq!(human::pre_gain_bar(-12.0, 16), "████████░░░░░░░░");
+        assert_eq!(human::pre_gain_bar(-1.0, 16), "███████████████░");
+        assert_eq!(human::pre_gain_bar(-2.0, 16), "███████████████░");
+        assert_eq!(human::pre_gain_bar(f32::NAN, 16), "░".repeat(16));
+        assert_eq!(human::pre_gain_bar(f32::NEG_INFINITY, 16), "░".repeat(16));
+        assert_eq!(human::pre_gain_bar(-6.0, 0), "");
     }
 
     #[test]

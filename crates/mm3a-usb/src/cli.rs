@@ -106,9 +106,9 @@ pub enum Command {
         after_long_help = "示例：\n  mm3a-usb status\n  mm3a-usb status --json\n  mm3a-usb status --verbose\n\n分别读取 page=0 状态快照与 page=1 实时遥测，两者是两次独立请求，\n不是同一时刻的原子快照（--json 中 atomic=false）。\n只读操作，需要设备运行 v2-mini 或兼容固件。"
     )]
     Status,
-    /// 固定轮询 HID 0x26 page=1；TTY 默认全屏（VU/主音量/静音/削波），--line 逐行；间隔 20..1000 ms
+    /// 固定轮询 HID 0x26 page=1；TTY 默认全屏（VU/主音量/前置增益/静音/削波），--line 逐行；间隔 20..1000 ms
     #[command(
-        after_long_help = "示例：\n  mm3a-usb watch                 全屏刷新（仅 TTY；按 Ctrl-C 退出）\n  mm3a-usb watch --line          逐行输出（无清屏/无颜色）\n  mm3a-usb watch --json          输出 JSON Lines（始终逐行）\n  mm3a-usb watch --interval-ms 200\n\n全屏画面显示实时遥测（VU 条、削波、采样率、BT 状态）以及主音量条、静音状态、\n本次 watch 会话的削波次数（每次遥测采样报告削波时 +1，非设备终身计数）。\n主音量/静音/固件类型来自 page=0 快照，约每秒刷新一次；VU/采样率来自 page=1，按 --interval-ms 刷新；\n两次读取不是同一时刻的原子快照。\n\nstdout 不是终端时自动使用逐行模式；--line 与 --json 只输出 page=1 遥测（不额外读取 page=0），\n--json 始终输出无 ANSI 的 JSON Lines。"
+        after_long_help = "示例：\n  mm3a-usb watch                 全屏刷新（仅 TTY；按 Ctrl-C 退出）\n  mm3a-usb watch --line          逐行输出（无清屏/无颜色）\n  mm3a-usb watch --json          输出 JSON Lines（始终逐行）\n  mm3a-usb watch --interval-ms 200\n\n全屏画面显示实时遥测（VU 条、削波、采样率、BT 状态）以及主音量条、前置增益条、静音状态、\n本次 watch 会话的削波次数（每次遥测采样报告削波时 +1，非设备终身计数）。\n前置增益条以 -24 dB（空）到 0 dB（满）显示，右侧始终给出实际 dB 值（协议范围可低至 -128 dB）。\n主音量/前置增益/静音/固件类型来自 page=0 快照，约每秒刷新一次；VU/采样率来自 page=1，按 --interval-ms 刷新；\n两次读取不是同一时刻的原子快照。\n\nstdout 不是终端时自动使用逐行模式；--line 与 --json 只输出 page=1 遥测（不额外读取 page=0），\n--json 始终输出无 ANSI 的 JSON Lines。"
     )]
     Watch {
         /// 轮询间隔毫秒数（20..=1000）
@@ -157,7 +157,7 @@ impl Command {
     disable_help_subcommand = true,
     about = "MOONDROP MM3A 日常 USB HID CLI：亮度、只读状态、VU 与采样率",
     long_about = "只发送白名单命令：HID 0x0C 版本读取、0x26 page=0/1 只读、0x25 亮度读取与 Stock 最小亮度子集写入。不提供刷机、OTA、清配对、关机或音量写入。",
-    after_long_help = "常用示例：\n  mm3a-usb info                         查看设备与固件版本\n  mm3a-usb status                       中文状态快照与遥测\n  mm3a-usb watch                        全屏实时 VU（TTY 默认）\n  mm3a-usb watch --line                 逐行输出遥测（无全屏、无颜色）\n  mm3a-usb brightness get               读取当前亮度\n  mm3a-usb brightness set 128           临时设置亮度（不写 Flash）\n  mm3a-usb brightness set 128 --persist 持久化亮度\n\n全局参数（--device、--timeout-ms、--verbose、--json）可放在命令前或命令后。\n脚本请使用 --json；人类可读输出默认中文。\n一次查看全部命令完整帮助：mm3a-usb help（或 mm3a-usb help-all / --help-all）"
+    after_long_help = "常用示例：\n  mm3a-usb info                         查看设备与固件版本\n  mm3a-usb status                       中文状态快照与遥测\n  mm3a-usb watch                        全屏实时 VU/主音量/前置增益（TTY 默认）\n  mm3a-usb watch --line                 逐行输出遥测（无全屏、无颜色）\n  mm3a-usb brightness get               读取当前亮度\n  mm3a-usb brightness set 128           临时设置亮度（不写 Flash）\n  mm3a-usb brightness set 128 --persist 持久化亮度\n\n全局参数（--device、--timeout-ms、--verbose、--json）可放在命令前或命令后。\n脚本请使用 --json；人类可读输出默认中文。\n一次查看全部命令完整帮助：mm3a-usb help（或 mm3a-usb help-all / --help-all）"
 )]
 pub struct Cli {
     #[command(flatten)]
