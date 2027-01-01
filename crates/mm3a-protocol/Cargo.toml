@@ -1,0 +1,20 @@
+[package]
+name = "mm3a-protocol"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+authors.workspace = true
+repository.workspace = true
+description = "纯逻辑、零 I/O 的水月雨 MM3A (MD-SP-007) USB HID、BLE GAIA 与 DSP 协议单一事实源"
+
+[features]
+default = []
+schemars = ["dep:schemars"]
+
+[dependencies]
+schemars = { workspace = true, optional = true }
+serde.workspace = true
+thiserror.workspace = true
+
+[lints]
+workspace = true

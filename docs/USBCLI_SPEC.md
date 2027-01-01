@@ -1,6 +1,6 @@
 # mm3a-usb 日常 CLI 规格
 
-> 状态：草案。基于静态分析，没有实机验证。
+> 状态（2027-01-01）：已按本规格实现（`crates/mm3a-usb`，94 项离线 mock 测试通过）；**尚无实机验证，Gate 0 未运行**。实现与规格的差异/限制见 `HANDOFF.md` §4。
 > 目标：在已安装 `v2-mini`（或兼容的新固件）的 MM3A 上，用 USB HID 读写少量状态与灯光。
 
 ## 1. 职责
@@ -134,4 +134,3 @@ Gate 0 未通过前，`watch`/`status` 的完成只能算 mock 验证，不能�
 - `reference/mm3a-studio/crates/mm3a-transport/src/native_hid.rs`
 - `reference/mm3a-studio/firmware/patches/src/module_b_hid.S`
 - `reference/mm3a-studio/firmware/patches/src/module_v21_ext.S`
-

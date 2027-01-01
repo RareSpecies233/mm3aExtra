@@ -1,0 +1,54 @@
+[workspace]
+resolver = "3"
+members = [
+    "crates/mm3a-protocol",
+    "crates/mm3a-fot",
+    "crates/mm3a-transport",
+    "crates/mm3a-fw",
+    "crates/mm3a-usb",
+]
+
+[workspace.package]
+# 复制自上游 mm3a-studio（HEAD 746bfde）的 crate 继续使用上游版本号。
+version = "1.0.0"
+edition = "2024"
+license = "MIT"
+authors = ["mm3a-studio contributors", "mm3aExtra contributors"]
+repository = "https://github.com/awsl1414/mm3a-studio"
+
+[workspace.dependencies]
+mm3a-protocol = { path = "crates/mm3a-protocol" }
+mm3a-fot = { path = "crates/mm3a-fot" }
+mm3a-transport = { path = "crates/mm3a-transport", features = ["native-ble"] }
+
+serde = { version = "1.0.230", features = ["derive"] }
+serde_json = "1.0.157"
+thiserror = "2.0.27"
+sha2 = "0.11.3"
+clap = { version = "4.6.10", features = ["derive"] }
+schemars = "1.2.3"
+hidapi = "2.6.7"
+btleplug = "0.13.7"
+futures-core = "0.3.34"
+tracing = "0.1.45"
+tokio = { version = "1.55.1", features = ["sync", "time", "rt", "rt-multi-thread", "macros"] }
+
+[workspace.lints.rust]
+unsafe_code = "forbid"
+deprecated = "deny"
+deprecated_in_future = "deny"
+
+[workspace.lints.clippy]
+all = { level = "warn", priority = -1 }
+pedantic = { level = "warn", priority = -1 }
+module_name_repetitions = "allow"
+missing_errors_doc = "allow"
+missing_panics_doc = "allow"
+must_use_candidate = "allow"
+struct_excessive_bools = "allow"
+
+[profile.dev]
+debug = "line-tables-only"
+
+[profile.dev.package."*"]
+debug = 0

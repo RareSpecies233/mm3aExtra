@@ -1,59 +1,70 @@
 # mm3aExtra
 
-面向 MOONDROP MM3A 的最小工具仓库：一个日常 USB CLI，加一套固件获取、检查、构建、验证和刷写工具。本目录是自包含的，接手 Agent 不需要访问父目录。
+面向 MOONDROP MM3A 的最小工具仓库：日常 USB CLI + 固件获取、检查、差异化、构建、验证与受控 BLE 刷写工具，以及最小自定义固件 `v2-mini`。本目录自包含，不需要访问父目录。
 
-> 状态：2027-01-01 准备就绪，尚未实现任何新工具，也未向任何设备写入。
+> 状态：2027-01-01 **离线实现与验证已完成**（Rust workspace + 自有 `firmware/` 构建树 + Unicorn 仿真）。
+> **尚未连接或刷写任何真实设备**；Gate 0 实机探针、真机刷写与官方 App 兼容性均待用户逐项明确授权。
 > 工作起点：先读 [AGENTS.md](AGENTS.md)，再读 [HANDOFF.md](HANDOFF.md)。
 
 ## 两个产品
 
-1. **`mm3a-usb`**：日常小工具，走 USB HID。读取状态快照、VU、采样率；调节指示灯亮度。系统音量由 macOS 的 UAC1 驱动直接控制，不由本工具实现。详见 [docs/USBCLI_SPEC.md](docs/USBCLI_SPEC.md)。
-2. **`mm3a-fw`**：固件生命周期工具，覆盖官方与修改版镜像的获取、检查、构建、验证、差异报告和 BLE FF15 刷写。刷写入口必须与日常 CLI 隔离并受显式确认保护。详见 [docs/FIRMWARE_TOOL_SPEC.md](docs/FIRMWARE_TOOL_SPEC.md)。
+1. **`mm3a-usb`**（`crates/mm3a-usb`）：日常 USB HID CLI。`info` / `status` / `watch` 只读状态快照（`0x26 page=0`）与 VU/采样率遥测（`page=1`）；`brightness get/set` 通过 `0x25` 的 Stock 亮度子集读写 0..255，默认只改 RAM，`--persist` 才写 NVRAM；SET 后回读确认。不提供音量、PEQ、刷机、关机、清配对。另有只读 Gate 0 探针 `mm3a-hid-probe`。
+2. **`mm3a-fw`**（`crates/mm3a-fw`）：固件生命周期工具。`firmware fetch / inspect / diff / build / verify / flash`。刷写只走 BLE FF15，真实刷写需显式 `--yes`（TTY 再输入 `FLASH`；非 TTY 还需 `--ack-usb-unplugged`、`--ack-stable-power`），终块后保持连接 ≥5 秒，失败不重试/不回滚。`--dry-run` 只做文件校验、BLE 预检与计划输出。
 
-## 目标固件
+`v2-mini`（profile id `4`，独立于旧三档）只包含：UAC1 FU ID=2（17 档系统原生音量）、静态禁用三条自动休眠/关机路径、`HID 0x25` 亮度 0..255（仅 Stock、显式持久化）、`HID 0x26` 只读快照/遥测（`profile_id=4`，`max_peq_bands=0`）、保留原厂 BLE F5 保存语义。不启用 18 段 PEQ、BLE F31、动态休眠、自定义 RGB、VU 律动、输入切换、平衡、单声道、游戏模式、有线 OTA。设计见 [docs/V2MINI_DESIGN.md](docs/V2MINI_DESIGN.md)。
 
-最终自定义档位暂名 `v2-mini`，预期只包含：
+## 快速开始
 
-- UAC1 原生音量/静音；
-- 静态禁用全部自动休眠/自动关机路径；
-- 指示灯亮度调节（`0..255`）；
-- 只读状态快照、左右 VU 和采样率；
-- 保持官方网页与手机 App 的原厂协议行为。
+```bash
+export PATH="/opt/homebrew/opt/llvm/bin:/opt/homebrew/opt/lld/bin:$HOME/.cargo/bin:$PATH"
+# 仿真依赖（仅 verify --unicorn / 构建器 Python 需要；构建器本身只用标准库）
+python3 -m venv .venv && .venv/bin/pip install unicorn capstone pyelftools
 
-完整范围、非目标与验收条件见 [docs/USBCLI_SPEC.md](docs/USBCLI_SPEC.md)、[docs/FIRMWARE_TOOL_SPEC.md](docs/FIRMWARE_TOOL_SPEC.md)。
+cargo test -p mm3a-usb
+MM3A_REQUIRE_FIRMWARE=1 cargo test -p mm3a-fw
+MM3A_REQUIRE_FIRMWARE=1 cargo test --workspace
+
+cargo run -p mm3a-usb -- --help
+cargo run -p mm3a-fw -- --help
+
+# 构建并验证 v2-mini（需要本地官方缓存；产物只写 Git 忽略目录）
+cargo run -p mm3a-fw -- firmware build --profile v2-mini \
+  --baseline firmware-cache/MM3A-1.2.5.fot --out artifacts/v2-mini/v2-mini.fot --force
+cargo run -p mm3a-fw -- firmware verify artifacts/v2-mini/v2-mini.fot --unicorn --json
+```
+
+`fetch` 默认使用 curl 与官方 URL；已有但校验失败的缓存会拒绝覆盖（除非 `--force`）。`verify` 对已知修改版会从官方 1.2.5 + 内嵌 bundle 逐字节重建比对；`--unicorn` 的 skipped/fail 不计为 pass。`mm3a-fw` 的 JSON 模式 stdout 恒为单行对象，错误用 `{schema_version, ok:false, error}` 表示。
 
 ## 目录
 
 | 路径 | 内容 |
 |---|---|
-| `AGENTS.md` | 接手 Agent 的必读约束与工作方式 |
-| `HANDOFF.md` | 当前事实、已验证结论、已知坑、下一步 |
-| `docs/USBCLI_SPEC.md` | 日常 CLI 的功能、命令、技术栈与验收 |
-| `docs/FIRMWARE_TOOL_SPEC.md` | 固件工具命令、阶段门禁、官方/修改版镜像语义 |
-| `docs/FIRMWARE_WORKFLOW.md` | 获取、修改、构建、验证、刷写的具体流程 |
+| `AGENTS.md` | 接手约束与工作方式 |
+| `HANDOFF.md` | 当前事实、已运行验证、已知限制、下一步 |
+| `docs/USBCLI_SPEC.md` | 日常 CLI 规格（实现状态见 HANDOFF） |
+| `docs/FIRMWARE_TOOL_SPEC.md` | 固件工具规格与退出码 |
+| `docs/FIRMWARE_WORKFLOW.md` | 获取、修改、构建、验证、刷写流程 |
 | `docs/PROTOCOL_NOTES.md` | HID/BLE/UAC1/电源/亮度/遥测协议速查 |
-| `docs/TASKS.md` | 里程碑、任务与完成标准 |
-| `reference/mm3a-studio/` | 上游仓库快照，只读参考；包含完整固件补丁、文档与仿真器 |
-| `firmware-cache/` | 本地官方 1.2.5 `.fot`（Git 忽略）及说明 |
-| `tools/` | 本仓库自己的新脚本与工具代码 |
-| `artifacts/` | 本地构建与测试产物（Git 忽略） |
-
-## 已准备的自包含材料
-
-- `reference/mm3a-studio/`：上游完整工作树（不含 `.git`），约 1,033 个文件。固件汇编、Python 构建器、Unicorn 仿真、Rust 协议/打包器、文档都在其中。
-- `firmware-cache/MM3A-1.2.5.fot`：官方 1.2.5 基线，857,088 字节，SHA-256 `e5e65eb57442ca1118b0a94057cb71356153391c5880666329cc04fe9c74a95e`。该文件被 `.gitignore` 排除，不得提交。
-- `tools/fetch_official_firmware.py`：重新下载并校验基线的脚本。
+| `docs/V2MINI_DESIGN.md` | **v2-mini 模块边界、HID 帧、NVRAM、差异表与验证证据** |
+| `docs/TASKS.md` | 里程碑勾选状态与未运行项 |
+| `crates/mm3a-usb/` | 日常 CLI + 只读探针（Rust） |
+| `crates/mm3a-fw/` | 固件工具（Rust）；`tests/` 含 offline_cli 与 ota_mock |
+| `crates/mm3a-fot/`、`crates/mm3a-protocol/`、`crates/mm3a-transport/` | 复制并扩展的上游纯逻辑/传输 crate（来源见 THIRD_PARTY_NOTICES） |
+| `firmware/` | 自有构建树：profiles、bundles、RV32IMC 汇编、Python 构建/校验/仿真脚本（含新增 v2-mini 与 mini 验证器） |
+| `reference/mm3a-studio/` | 上游仓库只读快照（HEAD `746bfde`） |
+| `firmware-cache/` | 本地官方 1.2.5 `.fot`（Git 忽略） |
+| `artifacts/` | 本地构建/验证产物与日志（Git 忽略） |
+| `.venv/` | 本地 Python 仿真依赖（Git 忽略） |
 
 ## 不要做什么
 
-- 不要在未获用户明确、当次授权时连接、写入或刷写任何设备。
-- 不要把官方 `.fot`、解密后的 `XCOD`、构建出的补丁镜像提交进 Git。
-- 不要把 `reference/mm3a-studio/` 当作本仓库的发布源码直接修改；需要修改时把必要部分复制/迁移到 `tools/` 或其他清晰归属的位置，并记录来源。
-- 不要直接启用 `v2-full` 的 BLE `F5 0x0A06` 改写或 `F31`；它们会破坏官方手机 App 的原厂保存语义，除非先解决兼容性。
-- 不要用 `v2-lite`/`v2-full`/`v2-debug` 的已有 profile ID 表示新固件；新 profile 需要自己的 ID 与识别支持。
-- 不要把“兼容官方 App”理解为“不会被官方 App 的固件更新覆盖”。
+- 未经用户明确、当次授权，不要运行 `mm3a-hid-probe` 打开真实设备、不要执行 `mm3a-usb` 针对真机的读写、不要运行 `mm3a-fw flash`。
+- 不要把官方 `.fot`、解密出的 `XCOD`/`XRES`、构建产物或日志提交进 Git；`firmware-cache/`、`artifacts/` 已被忽略。
+- 不要把 `reference/mm3a-studio/` 当作发布源码修改；修改只发生在自有 `crates/` 与 `firmware/`，并保留来源说明。
+- 不要使用 `v2-lite`/`v2-full`/`v2-debug` 的 ID 伪装 `v2-mini`；不要重新启用 v2-full 的 BLE F5 改写或 F31 而未经官方 App 兼容验证。
+- 不要把“有回滚包”理解为“随时可无损恢复”：单 Bank 原地擦写断电/异常可能硬砖，没有已验证的救砖路径。
 
-## 上游许可提示
+## 已准备的基线与许可
 
-上游 README 宣称 MIT，但快照中未发现 `LICENSE` 文件。详见 [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md)。在公开分发前需确认许可；当前仅作为本地研究参考。
-
+- 官方 1.2.5 基线：857,088 B，SHA-256 `e5e65eb57442ca1118b0a94057cb71356153391c5880666329cc04fe9c74a95e`，本地缓存于 `firmware-cache/MM3A-1.2.5.fot`。
+- 上游快照/复制代码的许可尚未确认（README 宣称 MIT，但快照无 LICENSE 文件）；详见 [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md)。公开分发前须确认；不得把专有固件纳入 Git。

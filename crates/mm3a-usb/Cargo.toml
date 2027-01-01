@@ -1,0 +1,25 @@
+[package]
+name = "mm3a-usb"
+version = "0.1.0"
+edition = "2024"
+description = "MOONDROP MM3A 日常 USB HID CLI：亮度、只读状态、VU 与采样率"
+authors = ["mm3aExtra contributors"]
+
+[[bin]]
+name = "mm3a-usb"
+path = "src/main.rs"
+
+[[bin]]
+name = "mm3a-hid-probe"
+path = "src/bin/probe.rs"
+
+[dependencies]
+clap.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+thiserror.workspace = true
+hidapi.workspace = true
+mm3a-protocol.workspace = true
+
+[lints]
+workspace = true

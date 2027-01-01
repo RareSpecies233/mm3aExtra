@@ -1,6 +1,6 @@
 # mm3a-fw 固件工具规格
 
-> 状态：草案。目标是同时处理原厂与修改版 `.fot`；任何刷写都必须由用户明确授权。
+> 状态（2027-01-01）：已实现（`crates/mm3a-fw`）fetch/inspect/diff/build/verify/flash 与 mock/静态验证；**真实 BLE 刷写从未在设备上运行**。实现细节与差异见 `HANDOFF.md`。
 
 ## 1. 职责
 
@@ -132,4 +132,3 @@ mm3a-fw firmware flash --image <file.fot> [--device <selector>] [--dry-run] [--y
 - 本工具不是救砖工具；没有已验证的 Mask ROM/UART/USB 恢复。
 - `--yes` 不等于安全保证，只是用户明确确认。
 - 刷写中电源/连接事故的后果仍由硬件单 Bank OTA 的物理风险决定。
-

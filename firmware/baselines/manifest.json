@@ -1,0 +1,1312 @@
+{
+  "schemaVersion": 1,
+  "updatedAt": "2027-01-01",
+  "product": {
+    "name": "MOONDROP MM3A",
+    "model": "MD-SP-007",
+    "fccId": "2AY45-MD-SP-007",
+    "uuid": "7898e618-1559-4bf4-8edc-79924a796906",
+    "chipType": "bluetrumusb",
+    "soc": "Bluetrum BT8961B (RV32IMC + HiFi4 DSP)",
+    "amp": "Dual ACM8625S (0x58 Right/Master, 0x5C Left/Slave)",
+    "usbVid": "0x35D8",
+    "usbPid": "0x012E",
+    "romProductId": "0xC6A3A868",
+    "expectedFotSizeBytes": 857088,
+    "fotMagicHex": "464f5400",
+    "bootTag": "QUEN"
+  },
+  "upstream": {
+    "catalogApiBase": "https://cdn-service.moondroplab.tech/api/v1/",
+    "cdnBase": "https://cdn.moondroplab.tech/",
+    "endpoints": {
+      "products": "products/all",
+      "otaConfigs": "ota-configs/all",
+      "otaConfigEqualizers": "ota-config-equalizers/all",
+      "otaConfigVoices": "ota-config-voices/all",
+      "otaConfigAppResources": "ota-config-app-resources/all",
+      "promptToneOtas": "prompt-tone-otas/all"
+    }
+  },
+  "currentPatchBaseline": "1.2.5",
+  "firmwareVersions": [
+    {
+      "version": "1.2.3",
+      "catalogName": "MM3A to user",
+      "uuid": "54a0aee9-6c48-434c-b8fa-18b20826bb88",
+      "remoteFile": "ota-config-file/aelWBFCwrrZZrmm0tg3K5.fot",
+      "localFile": "MM3A-1.2.3.fot",
+      "sizeBytes": 857088,
+      "sha256": "5c8d6b458c128f3de7fda964b8f91a9f4489759d2ee28ca1857d99d29c8f7d1c",
+      "status": "verified_historical",
+      "releaseNotes": "",
+      "analysisReport": "docs/research/reports/06-firmware-3way-diff-sleep-power-usb-dfu.md"
+    },
+    {
+      "version": "1.2.4",
+      "catalogName": "mm3a 1.2.4",
+      "uuid": "ca8bfd34-a79c-424b-83f8-f3651cedd9de",
+      "remoteFile": "ota-config-file/sHMNAB9YnaHQoORLygxHa.fot",
+      "localFile": "MM3A-1.2.4.fot",
+      "sizeBytes": 857088,
+      "sha256": "e138a9b5a7f9aea9a79e542872b9e8f77f63ae5919195697c497720100b86402",
+      "status": "verified_historical",
+      "releaseNotes": "",
+      "analysisReport": "docs/research/reports/06-firmware-3way-diff-sleep-power-usb-dfu.md"
+    },
+    {
+      "version": "1.2.5",
+      "catalogName": "MM3A 1.2.5",
+      "uuid": "1ce5db76-aa13-4e9f-a9b6-00b756142dcb",
+      "remoteFile": "ota-config-file/SUt5OPW3Gc9Ami4Xk2Kr6.fot",
+      "localFile": "MM3A-1.2.5.fot",
+      "sizeBytes": 857088,
+      "sha256": "e5e65eb57442ca1118b0a94057cb71356153391c5880666329cc04fe9c74a95e",
+      "status": "current_patch_baseline",
+      "releaseNotes": "1. 大幅降低指示灯亮度；2. 提升最大音量上限，优化音质表现；3. 优化部分使用场景下偶尔出现异常的问题。",
+      "analysisReport": "docs/research/reports/11-unified-firmware-v2-blueprint.md"
+    }
+  ],
+  "rejectedFirmwareEntries": [
+    {
+      "version": "1.2.2",
+      "catalogName": "MM3A",
+      "uuid": "f671071c-2104-4352-86e4-96ced6f3a8f7",
+      "remoteFile": "ota-config-file/JKyA4194V462DruyI36F6.bin",
+      "sizeBytes": 1701412,
+      "sha256": "2627b736567cb342b4426242889615a5e9ba00e8c9eaf7d1c0668c2adf8a30f4",
+      "reason": "官方目录误标的高通 QCC514Xx (MOONDROP littlewhite) 固件，非 Bluetrum BT8961B .fot 容器，必须 fail-closed 拒绝（勘误 E-10）"
+    }
+  ],
+  "codeCaves": [
+    {
+      "id": "R2",
+      "label": "R2 (RAM 18 段 PEQ 扩展镜像)",
+      "owner": "v2-full",
+      "module": "Module PEQ 18-Band",
+      "xcodStartHex": "0x0033B4",
+      "xcodEndHex": "0x0033FF",
+      "runtimeVaStartHex": "0x00017FB4",
+      "runtimeVaEndHex": "0x00017FFF",
+      "sizeBytes": 76,
+      "region": "ram_relocated",
+      "purpose": "RWX SRAM v2_peq_ext_t 76 B 镜像（与 NVRAM Page 8 0x840..0x88B 1:1 对应，.fot 内保持全零）"
+    },
+    {
+      "id": "R0",
+      "label": "R0 (RAM 休眠门控)",
+      "owner": "v2-full",
+      "module": "Module B (RAM Code)",
+      "xcodStartHex": "0x00AF90",
+      "xcodEndHex": "0x00AFDF",
+      "runtimeVaStartHex": "0x0002BB90",
+      "runtimeVaEndHex": "0x0002BBDF",
+      "sizeBytes": 80,
+      "region": "ram_relocated",
+      "purpose": "RAM 重定位区 sleep_tick_gate 及自定义数字/模拟无信号超时加载器（解决 0x0038DE ±1 MiB 跳转约束）"
+    },
+    {
+      "id": "R1",
+      "label": "R1 (RAM NVRAM 镜像)",
+      "owner": "v2-full",
+      "module": "Shared RAM Mirror",
+      "xcodStartHex": "0x00AFE0",
+      "xcodEndHex": "0x00AFFF",
+      "runtimeVaStartHex": "0x0002BBE0",
+      "runtimeVaEndHex": "0x0002BBFF",
+      "sizeBytes": 32,
+      "region": "ram_relocated",
+      "purpose": "RWX SRAM v2_cfg_ram：16 B NVRAM 持久镜像（0x2BBE0..0x2BBEF）+ 16 B 易失控制块（0x2BBF0..0x2BBFF）"
+    },
+    {
+      "id": "C1",
+      "label": "C1 (Module B Core HID)",
+      "owner": "v2-full",
+      "module": "Module B Core HID",
+      "xcodStartHex": "0x00BE2C",
+      "xcodEndHex": "0x00BFFF",
+      "runtimeVaStartHex": "0x1000BE2C",
+      "runtimeVaEndHex": "0x1000BFFF",
+      "sizeBytes": 468,
+      "region": "xip_text",
+      "purpose": "v2 HID 高低位分发（0x39、0x01/0x04 真实刷盘）及 0x24/0x25/0x26/0x29/0x2A/0x2E 处理器（v2-lite 复用闲置尾部承载非蓝牙背景态 F23 + F0 严格 4 B 只读白名单）"
+    },
+    {
+      "id": "C2",
+      "label": "C2 (Module B Boot/LED/NV)",
+      "owner": "v2-full",
+      "module": "Module B Boot/LED/NV",
+      "xcodStartHex": "0x019A14",
+      "xcodEndHex": "0x019BFF",
+      "runtimeVaStartHex": "0x10019A14",
+      "runtimeVaEndHex": "0x10019BFF",
+      "sizeBytes": 492,
+      "region": "xip_text",
+      "purpose": "v2_msg794_guard、v2_bt_disc_timeout、v2_cfg_boot_load、v2_boot_src_override、v2_led_filter_commit 与 v2_cfg_save_sync + CRC-8（尾部附加 v2_set_eq_custom 与 v2_peq_r2_crc）"
+    },
+    {
+      "id": "C18",
+      "label": "C18 (切模式防杂音软静音抑制核心)",
+      "owner": "v2-lite",
+      "module": "Module Pop Guard",
+      "xcodStartHex": "0x01A6C4",
+      "xcodEndHex": "0x01A7FF",
+      "runtimeVaStartHex": "0x1001A6C4",
+      "runtimeVaEndHex": "0x1001A7FF",
+      "sizeBytes": 316,
+      "region": "xip_text",
+      "purpose": "全三档共享（位于 lock_code_fota 之外，跨 1.2.3/1.2.4/1.2.5 全零、0 引用）：双 ACM8625S 软静音斜坡 (0x0F->15ms->0x0E) 幂等状态机、v2_acm_i2s_reinit_safe 时序翻转、物理键去冗余、用户手动静音跨模保护与 hw_spk_unmute 同步解静音"
+    },
+    {
+      "id": "C7",
+      "label": "C7 (v2-debug 诊断预留 1)",
+      "owner": "v2-debug",
+      "module": "v2-debug Reserve 1",
+      "xcodStartHex": "0x01B038",
+      "xcodEndHex": "0x01B1FF",
+      "runtimeVaStartHex": "0x1001B038",
+      "runtimeVaEndHex": "0x1001B1FF",
+      "sizeBytes": 456,
+      "region": "xip_text",
+      "purpose": "v2-debug 只读诊断/日志环形缓冲扩展预留（严禁用于 HID 0x3A 有线刷机，E-15）"
+    },
+    {
+      "id": "C3",
+      "label": "C3 (Module D OTA/lock_code_fota)",
+      "owner": "v2-lite",
+      "module": "Module D OTA Fix",
+      "xcodStartHex": "0x01BA08",
+      "xcodEndHex": "0x01BBFF",
+      "runtimeVaStartHex": "0x1001BA08",
+      "runtimeVaEndHex": "0x1001BBFF",
+      "sizeBytes": 504,
+      "region": "xip_icache_locked_fota",
+      "purpose": "位于 lock_code_fota 锁定区间 [0x1001B200, 0x1001BC00) 内：承载 v2_ota_disc_guard 与 v2_ota_sw_reset (sw_reset_kick(4)) 防蓝灯关机/假死复位守卫"
+    },
+    {
+      "id": "C10",
+      "label": "C10 (v2-debug ACM8625S 真 I2C 读写与硬护栏)",
+      "owner": "v2-debug",
+      "module": "v2-debug ACM8625S I2C RW",
+      "xcodStartHex": "0x01BC44",
+      "xcodEndHex": "0x01BDFF",
+      "runtimeVaStartHex": "0x1001BC44",
+      "runtimeVaEndHex": "0x1001BDFF",
+      "sizeBytes": 444,
+      "region": "xip_text",
+      "purpose": "v2-debug 专属：HID 0x3D sub 0x80/0x81 真位操作 I2C 读写、固件硬安全护栏与自动环形日志（严禁用于有线刷机，E-15）"
+    },
+    {
+      "id": "C15",
+      "label": "C15 (v2-debug UAC1 EP0 实时追踪与校验助手)",
+      "owner": "v2-debug",
+      "module": "v2-debug UAC1 EP0 Trace",
+      "xcodStartHex": "0x01C0B0",
+      "xcodEndHex": "0x01C1FF",
+      "runtimeVaStartHex": "0x1001C0B0",
+      "runtimeVaEndHex": "0x1001C1FF",
+      "sizeBytes": 336,
+      "region": "xip_text",
+      "purpose": "v2-debug 专属：UAC1 EP0 GET(0x1000DA08)/SET(0x1000DCE4) 武装实时追踪入环日志、P04/大端调试助手与公共 5 B 环形日志追加助手 v2_dbg_ring_push（v2-lite/v2-full 严格全零，严禁有线刷机，E-15）"
+    },
+    {
+      "id": "M1",
+      "label": "M1 (mm3a-switch lab/guard)",
+      "owner": "mm3a-switch",
+      "module": "lab/guard",
+      "xcodStartHex": "0x01C860",
+      "xcodEndHex": "0x01C95B",
+      "runtimeVaStartHex": "0x1001C860",
+      "runtimeVaEndHex": "0x1001C95B",
+      "sizeBytes": 252,
+      "region": "xip_text",
+      "purpose": "mm3a-switch 背景安全守卫：is_bt、source_packet、attr_guard、ota_guard、queue_guard、classic_guard"
+    },
+    {
+      "id": "C4",
+      "label": "C4 (Module C Guard v2)",
+      "owner": "v2-full",
+      "module": "Module C Guard v2",
+      "xcodStartHex": "0x01C960",
+      "xcodEndHex": "0x01C9FF",
+      "runtimeVaStartHex": "0x1001C960",
+      "runtimeVaEndHex": "0x1001C9FF",
+      "sizeBytes": 160,
+      "region": "xip_text",
+      "purpose": "v2_bg_packet_allowlist（从 0x1C874 挂载）：非 BT 模式放行严格 4 B 只读 F0 CORE (op ∈ {0x01, 0x04, 0x05})、F23/F30/F5/F31 并联动 usb_keepalive_en"
+    },
+    {
+      "id": "M2",
+      "label": "M2 (mm3a-switch usb-private)",
+      "owner": "mm3a-switch",
+      "module": "usb-private",
+      "xcodStartHex": "0x01CA60",
+      "xcodEndHex": "0x01CB23",
+      "runtimeVaStartHex": "0x1001CA60",
+      "runtimeVaEndHex": "0x1001CB23",
+      "sizeBytes": 196,
+      "region": "xip_text",
+      "purpose": "mm3a-switch USB HID 0x2D 输入源切换处理与 USB 隐私门控"
+    },
+    {
+      "id": "C5",
+      "label": "C5 (Module B/C Shared)",
+      "owner": "v2-full",
+      "module": "Module B/C Shared",
+      "xcodStartHex": "0x01CB28",
+      "xcodEndHex": "0x01CBFF",
+      "runtimeVaStartHex": "0x1001CB28",
+      "runtimeVaEndHex": "0x1001CBFF",
+      "sizeBytes": 216,
+      "region": "xip_text",
+      "purpose": "HID 与 GAIA 共享写入器：v2_set_lr_reverse、v2_set_auto_sleep 与 18 段 PEQ 共享 freq/q 非零校验器 v2_peq_chk_fq"
+    },
+    {
+      "id": "M3",
+      "label": "M3 (mm3a-switch usb-active)",
+      "owner": "mm3a-switch",
+      "module": "usb-active",
+      "xcodStartHex": "0x01EE70",
+      "xcodEndHex": "0x01EE7F",
+      "runtimeVaStartHex": "0x1001EE70",
+      "runtimeVaEndHex": "0x1001EE7F",
+      "sizeBytes": 16,
+      "region": "xip_text",
+      "purpose": "activate_if_still_waiting：USB Mode 19 -> 6 自动激活修复"
+    },
+    {
+      "id": "M4",
+      "label": "M4 (mm3a-switch lab/gaia)",
+      "owner": "mm3a-switch",
+      "module": "lab/gaia",
+      "xcodStartHex": "0x01EE80",
+      "xcodEndHex": "0x01EFEB",
+      "runtimeVaStartHex": "0x1001EE80",
+      "runtimeVaEndHex": "0x1001EFEB",
+      "sizeBytes": 364,
+      "region": "xip_text",
+      "purpose": "BLE/SPP GAIA Feature 23 (0x2E) 输入源直切（含同源幂等护栏防 USB MODE 6 误切 MODE 19 重启控制器）与 spp_guard"
+    },
+    {
+      "id": "M5",
+      "label": "M5 (mm3a-switch lab/keepalive)",
+      "owner": "mm3a-switch",
+      "module": "lab/keepalive",
+      "xcodStartHex": "0x0242E0",
+      "xcodEndHex": "0x0243A5",
+      "runtimeVaStartHex": "0x100242E0",
+      "runtimeVaEndHex": "0x100243A5",
+      "sizeBytes": 198,
+      "region": "xip_text",
+      "purpose": "is_background、ka_mode、ka_exit 与 ka_tick 背景 BLE 保活"
+    },
+    {
+      "id": "C19",
+      "label": "C19 (切模式 4 路包装、静音跳过空等与 BLE F23 USB 保活)",
+      "owner": "v2-lite",
+      "module": "Module Pop Guard",
+      "xcodStartHex": "0x02F628",
+      "xcodEndHex": "0x02F6FF",
+      "runtimeVaStartHex": "0x1002F628",
+      "runtimeVaEndHex": "0x1002F6FF",
+      "sizeBytes": 216,
+      "region": "xip_text",
+      "purpose": "全三档共享（跨 1.2.3/1.2.4/1.2.5 全零、0 引用）：USB/AUX/SPDIF/BT 4 路退出软静音与 3 路切入稳态延时包装、PROMPT_MUTE==1 跳过 mp3_res_play 播放循环及 v2-full+ BLE F23 SET USB 易失 RAM 自动保活"
+    },
+    {
+      "id": "C16",
+      "label": "C16 (v2-full 18 段 PEQ USB HID 与 Page 8 NVRAM)",
+      "owner": "v2-full",
+      "module": "Module PEQ 18-Band",
+      "xcodStartHex": "0x02FCD8",
+      "xcodEndHex": "0x02FDFF",
+      "runtimeVaStartHex": "0x1002FCD8",
+      "runtimeVaEndHex": "0x1002FDFF",
+      "sizeBytes": 296,
+      "region": "xip_text",
+      "purpose": "18 段 PEQ 段址与段校验器（v2_peq_band_base/v2_peq_chk_band）、USB HID 0x09 SET 钩子、冷启 v2_peq_boot_load 与 Page 8 原子提交 v2_peq_save_all_sync"
+    },
+    {
+      "id": "C17",
+      "label": "C17 (v2-full 18 段 PEQ BLE GAIA 与 Off 单位护栏)",
+      "owner": "v2-full",
+      "module": "Module PEQ 18-Band",
+      "xcodStartHex": "0x030098",
+      "xcodEndHex": "0x0301F3",
+      "runtimeVaStartHex": "0x10030098",
+      "runtimeVaEndHex": "0x100301F3",
+      "sizeBytes": 348,
+      "region": "xip_text",
+      "purpose": "BLE GAIA F5 0x0A05/0x0A06 18 段分页与校验、短帧越界防护与 0x10026918 单位传递安全护栏 v2_peq_biquad_safe"
+    },
+    {
+      "id": "C14",
+      "label": "C14 (v2-full BT/平衡控制与拷贝助手)",
+      "owner": "v2-full",
+      "module": "Module v2.1 Shared Writers",
+      "xcodStartHex": "0x03EA98",
+      "xcodEndHex": "0x03EBFF",
+      "runtimeVaStartHex": "0x1003EA98",
+      "runtimeVaEndHex": "0x1003EBFF",
+      "sizeBytes": 360,
+      "region": "xip_text",
+      "purpose": "v2_copy_bytes、HID 与 GAIA F31 共用的 BT 游戏模式(0x2B/0x2C + 有界同步轮询)/一拖二写入器与 0.05 dB L/R 平衡写入器"
+    },
+    {
+      "id": "C11",
+      "label": "C11 (v2-full NVRAM Ext/冷启恢复与 reinit 重放)",
+      "owner": "v2-full",
+      "module": "Module NVRAM Ext & Reinit",
+      "xcodStartHex": "0x04194C",
+      "xcodEndHex": "0x041AFF",
+      "runtimeVaStartHex": "0x1004194C",
+      "runtimeVaEndHex": "0x10041AFF",
+      "sizeBytes": 436,
+      "region": "xip_text",
+      "purpose": "v2_cfg_ext (0xD0..0xDF) 编解码/CRC-8/冷启恢复、BT 配置/栈后钩子（含 LDAC bit6 清除）、reinit 后平衡/单声道重应用与 Page 8 同步返回尾调 v2_peq_sync_ret"
+    },
+    {
+      "id": "C8",
+      "label": "C8 (v2.1 声学与蓝牙 HID 分发)",
+      "owner": "v2-full",
+      "module": "Module v2.1 Acoustic & BT",
+      "xcodStartHex": "0x04271C",
+      "xcodEndHex": "0x0428FF",
+      "runtimeVaStartHex": "0x1004271C",
+      "runtimeVaEndHex": "0x100428FF",
+      "sizeBytes": 484,
+      "region": "xip_text",
+      "purpose": "v2.1 0.05 dB 平衡/防爆音单声道、HID 0x3C/0x3D 调度与 HID 0x09 SET 尾调 v2_peq_hid09_tail（严禁用于未验证的 3 ms 热切混音）"
+    },
+    {
+      "id": "C9",
+      "label": "C9 (v2-full GAIA F31 op 0x0A..0x0F 与 VU 遥测)",
+      "owner": "v2-full",
+      "module": "Module C GAIA F31 v2.1",
+      "xcodStartHex": "0x04422C",
+      "xcodEndHex": "0x0443FF",
+      "runtimeVaStartHex": "0x1004422C",
+      "runtimeVaEndHex": "0x100443FF",
+      "sizeBytes": 468,
+      "region": "xip_text",
+      "purpose": "BLE/SPP GAIA F31 op 0x0A..0x0F (<=20 B) 与共享 VU 遥测填充"
+    },
+    {
+      "id": "C13",
+      "label": "C13 (v2-full 状态快照与公共读助手)",
+      "owner": "v2-full",
+      "module": "Module B/C Snapshot & Readers",
+      "xcodStartHex": "0x063ABC",
+      "xcodEndHex": "0x063BFF",
+      "runtimeVaStartHex": "0x10063ABC",
+      "runtimeVaEndHex": "0x10063BFF",
+      "sizeBytes": 324,
+      "region": "xip_text",
+      "purpose": "v2_fill_status_snapshot 与共享配置读助手（v2_read_boot_3b/v2_read_vol_3b/v2_read_sleep_3b/v2_read_led_5b）"
+    },
+    {
+      "id": "C12",
+      "label": "C12 (v2-full 统一音量与原子静音引擎)",
+      "owner": "v2-full",
+      "module": "Module B/C Unified Vol Engine",
+      "xcodStartHex": "0x064C5C",
+      "xcodEndHex": "0x064DFF",
+      "runtimeVaStartHex": "0x10064C5C",
+      "runtimeVaEndHex": "0x10064DFF",
+      "sizeBytes": 420,
+      "region": "xip_text",
+      "purpose": "统一 v2_apply_mute / v2_apply_vol（绝对/相对步进/原子静音翻转）、LED 律动与 HID 0x09 触发钩子 v2_hid09_trigger_hook"
+    },
+    {
+      "id": "C6",
+      "label": "C6 (Module C GAIA F31)",
+      "owner": "v2-full",
+      "module": "Module C GAIA F31",
+      "xcodStartHex": "0x065BF8",
+      "xcodEndHex": "0x065DFF",
+      "runtimeVaStartHex": "0x10065BF8",
+      "runtimeVaEndHex": "0x10065DFF",
+      "sizeBytes": 520,
+      "region": "xip_text",
+      "purpose": "BLE/SPP GAIA Feature 31 (0x3E/0x3F，含 op 0x10 刷盘)、HID 0x3B VU、HID 0x09 GET 钩子 v2_hid09_get_hook 与 F5 错包尾部 v2_peq_f5_err_tail"
+    }
+  ],
+  "nvramLayout": {
+    "structName": "v2_cfg_t",
+    "nvramPage": 0,
+    "offsetStartHex": "0xC0",
+    "offsetEndHex": "0xCF",
+    "sizeBytes": 16,
+    "ramMirrorStartHex": "0x0002BBE0",
+    "ramVolatileStartHex": "0x0002BBF0",
+    "magicHex": "0x3256",
+    "magicAscii": "V2",
+    "schemaVer": 1,
+    "checksum": {
+      "algorithm": "CRC-8/SMBUS",
+      "polyHex": "0x07",
+      "initHex": "0x00",
+      "coveredOffsetRange": "0x00..0x0E",
+      "storedAtOffsetHex": "0x0F"
+    },
+    "reservedExtensionRangeHex": "0xD0..0xE1",
+    "fields": [
+      {
+        "offsetHex": "0x00",
+        "sizeBytes": 2,
+        "type": "u16_le",
+        "name": "magic",
+        "default": "0x3256"
+      },
+      {
+        "offsetHex": "0x02",
+        "sizeBytes": 1,
+        "type": "u8",
+        "name": "schema_ver",
+        "default": "0x01"
+      },
+      {
+        "offsetHex": "0x03",
+        "sizeBytes": 1,
+        "type": "u8_bitfield",
+        "name": "flags",
+        "default": "0x00"
+      },
+      {
+        "offsetHex": "0x04",
+        "sizeBytes": 2,
+        "type": "u16_le",
+        "name": "sleep_timeout_sec",
+        "default": "0"
+      },
+      {
+        "offsetHex": "0x06",
+        "sizeBytes": 1,
+        "type": "u8",
+        "name": "led_brightness",
+        "default": "0xFF"
+      },
+      {
+        "offsetHex": "0x07",
+        "sizeBytes": 3,
+        "type": "u8[3]",
+        "name": "custom_rgb",
+        "default": "[10, 10, 10]"
+      },
+      {
+        "offsetHex": "0x0A",
+        "sizeBytes": 1,
+        "type": "u8",
+        "name": "boot_default_source",
+        "default": "0xFF"
+      },
+      {
+        "offsetHex": "0x0B",
+        "sizeBytes": 4,
+        "type": "u8[4]",
+        "name": "reserved",
+        "default": "[0, 0, 0, 0]"
+      },
+      { "offsetHex": "0x0F", "sizeBytes": 1, "type": "u8", "name": "crc8", "default": "computed" }
+    ],
+    "flagBits": {
+      "bit0": "lr_reverse",
+      "bit1": "auto_sleep_enabled",
+      "bit2": "led_custom_rgb_en",
+      "bit3": "prompt_tone_muted",
+      "bit4": "boot_source_override",
+      "bit5": "usb_keepalive_en",
+      "bit6": "led_vu_rhythm_en"
+    },
+    "profileIds": {
+      "1": "v2-lite",
+      "2": "v2-full",
+      "3": "v2-debug",
+      "4": "v2-mini"
+    }
+  },
+  "nvramLayoutExt": {
+    "structName": "v2_cfg_ext",
+    "nvramPage": 0,
+    "offsetStartHex": "0xD0",
+    "offsetEndHex": "0xDF",
+    "sizeBytes": 16,
+    "magicHex": "0x4532",
+    "magicAscii": "2E",
+    "schemaVer": 1,
+    "checksum": {
+      "algorithm": "CRC-8/SMBUS",
+      "polyHex": "0x07",
+      "initHex": "0x00",
+      "coveredOffsetRange": "0x00..0x0E",
+      "storedAtOffsetHex": "0x0F"
+    },
+    "fields": [
+      {
+        "offsetHex": "0x00",
+        "sizeBytes": 2,
+        "type": "u16_le",
+        "name": "magic",
+        "default": "0x4532"
+      },
+      {
+        "offsetHex": "0x02",
+        "sizeBytes": 1,
+        "type": "u8",
+        "name": "schema_ver",
+        "default": "0x01"
+      },
+      {
+        "offsetHex": "0x03",
+        "sizeBytes": 1,
+        "type": "u8_bitfield",
+        "name": "ext_flags",
+        "default": "0x00"
+      },
+      {
+        "offsetHex": "0x04",
+        "sizeBytes": 2,
+        "type": "u16_le",
+        "name": "left_trim_steps",
+        "default": "0"
+      },
+      {
+        "offsetHex": "0x06",
+        "sizeBytes": 2,
+        "type": "u16_le",
+        "name": "right_trim_steps",
+        "default": "0"
+      },
+      {
+        "offsetHex": "0x08",
+        "sizeBytes": 7,
+        "type": "u8[7]",
+        "name": "reserved",
+        "default": "[0, 0, 0, 0, 0, 0, 0]"
+      },
+      { "offsetHex": "0x0F", "sizeBytes": 1, "type": "u8", "name": "crc8", "default": "computed" }
+    ],
+    "flagBits": {
+      "bit0": "multipoint_labs_en",
+      "bit1": "bt_game_mode_en"
+    }
+  },
+  "nvramLayoutPeqExt": {
+    "structName": "v2_peq_ext_t",
+    "nvramPage": 8,
+    "offsetStartHex": "0x840",
+    "offsetEndHex": "0x88B",
+    "sizeBytes": 76,
+    "ramMirrorStartHex": "0x00017FB4",
+    "magicHex": "0x4550",
+    "magicAscii": "PE",
+    "schemaVer": 1,
+    "checksum": {
+      "algorithm": "CRC-8/SMBUS",
+      "polyHex": "0x07",
+      "initHex": "0x00",
+      "coveredOffsetRange": "0x00..0x4A",
+      "storedAtOffsetHex": "0x4B"
+    },
+    "fields": [
+      {
+        "offsetHex": "0x00",
+        "sizeBytes": 2,
+        "type": "u16_le",
+        "name": "magic",
+        "default": "0x4550"
+      },
+      {
+        "offsetHex": "0x02",
+        "sizeBytes": 1,
+        "type": "u8",
+        "name": "schema_ver",
+        "default": "0x01"
+      },
+      {
+        "offsetHex": "0x03",
+        "sizeBytes": 1,
+        "type": "u8",
+        "name": "flags",
+        "default": "0x00"
+      },
+      {
+        "offsetHex": "0x04",
+        "sizeBytes": 70,
+        "type": "u8[70]",
+        "name": "bands_ext",
+        "default": "stock_0x10093088_70b"
+      },
+      {
+        "offsetHex": "0x4A",
+        "sizeBytes": 1,
+        "type": "u8",
+        "name": "reserved",
+        "default": "0x00"
+      },
+      {
+        "offsetHex": "0x4B",
+        "sizeBytes": 1,
+        "type": "u8",
+        "name": "crc8",
+        "default": "computed"
+      }
+    ]
+  },
+  "patchAnchors": [
+    {
+      "id": "sleep_tick_gate",
+      "module": "Module B",
+      "xcodOffsetHex": "0x0038DE",
+      "runtimeVaHex": "0x000244DE",
+      "lengthBytes": 4,
+      "stockBytesHex": "6313f704",
+      "purpose": "动态无信号待机 1 s 节拍门控（跳往 RAM Cave R0 0x0002BB90）"
+    },
+    {
+      "id": "sleep_timeout_digital",
+      "module": "Module B",
+      "xcodOffsetHex": "0x003914",
+      "runtimeVaHex": "0x00024514",
+      "lengthBytes": 4,
+      "stockBytesHex": "93053047",
+      "purpose": "数字输入无信号待机阈值加载（原 0x473 = 1,139 s，改为动态读 v2_cfg_ram）"
+    },
+    {
+      "id": "sleep_timeout_analog",
+      "module": "Module B",
+      "xcodOffsetHex": "0x003986",
+      "runtimeVaHex": "0x00024586",
+      "lengthBytes": 4,
+      "stockBytesHex": "93063047",
+      "purpose": "模拟/USB/BT 输入无信号待机阈值加载（原 0x473 = 1,139 s）"
+    },
+    {
+      "id": "hid_hi_dispatch",
+      "module": "Module B",
+      "xcodOffsetHex": "0x00C076",
+      "runtimeVaHex": "0x1000C076",
+      "lengthBytes": 4,
+      "stockBytesHex": "6361f702",
+      "purpose": "扩展 HID > 0x30 分发入口（挂载 0x39 AUTO_SLEEP，仍严禁 0x3A）"
+    },
+    {
+      "id": "hid_low_dispatch",
+      "module": "Module B",
+      "xcodOffsetHex": "0x00C094",
+      "runtimeVaHex": "0x1000C094",
+      "lengthBytes": 4,
+      "stockBytesHex": "638ce710",
+      "purpose": "挂载 HID 0x01 (EQ_SAVE_FLASH) 与 0x04 (OFFSET_SAVE_FLASH) 显式刷盘提交"
+    },
+    {
+      "id": "hid_jt_24_master_vol",
+      "module": "Module B",
+      "xcodOffsetHex": "0x00C0C4",
+      "runtimeVaHex": "0x1000C0C4",
+      "lengthBytes": 4,
+      "stockBytesHex": "98c00010",
+      "purpose": "HID 0x24 跳转表槽位（易失全局主音量 0..16，零即时写盘）"
+    },
+    {
+      "id": "hid_jt_25_led_ctrl",
+      "module": "Module B",
+      "xcodOffsetHex": "0x00C0C8",
+      "runtimeVaHex": "0x1000C0C8",
+      "lengthBytes": 4,
+      "stockBytesHex": "98c00010",
+      "purpose": "HID 0x25 跳转表槽位（WS2812B 调光与 24-bit RGB）"
+    },
+    {
+      "id": "hid_jt_26_status_snapshot",
+      "module": "Module B",
+      "xcodOffsetHex": "0x00C0CC",
+      "runtimeVaHex": "0x1000C0CC",
+      "lengthBytes": 4,
+      "stockBytesHex": "98c00010",
+      "purpose": "HID 0x26 跳转表槽位（24 B 原子状态快照 page=0/1）"
+    },
+    {
+      "id": "hid_jt_29_boot_cfg",
+      "module": "Module B",
+      "xcodOffsetHex": "0x00C0D8",
+      "runtimeVaHex": "0x1000C0D8",
+      "lengthBytes": 4,
+      "stockBytesHex": "98c00010",
+      "purpose": "HID 0x29 跳转表槽位（开机默认输入源、usb_keepalive_en 与开机静音）"
+    },
+    {
+      "id": "hid_jt_2a_sleep_tmo",
+      "module": "Module B",
+      "xcodOffsetHex": "0x00C0DC",
+      "runtimeVaHex": "0x1000C0DC",
+      "lengthBytes": 4,
+      "stockBytesHex": "98c00010",
+      "purpose": "HID 0x2A 跳转表槽位（自定义无信号待机超时秒数）"
+    },
+    {
+      "id": "hid_jt_2d_input_source",
+      "module": "mm3a-switch",
+      "xcodOffsetHex": "0x00C0E8",
+      "runtimeVaHex": "0x1000C0E8",
+      "lengthBytes": 4,
+      "stockBytesHex": "98c00010",
+      "purpose": "HID 0x2D 跳转表槽位（5 路输入源直切，兼容 usb-private）"
+    },
+    {
+      "id": "hid_jt_2e_off_timer_fix",
+      "module": "Module B",
+      "xcodOffsetHex": "0x00C0EC",
+      "runtimeVaHex": "0x1000C0EC",
+      "lengthBytes": 4,
+      "stockBytesHex": "46c40010",
+      "purpose": "HID 0x2E 跳转表槽位（修复禁用态 0xFFFFFFFF 误报 01 44，勘误 E-08）"
+    },
+    {
+      "id": "hid_jt_30_lr_reverse_fix",
+      "module": "Module B",
+      "xcodOffsetHex": "0x00C0F4",
+      "runtimeVaHex": "0x1000C0F4",
+      "lengthBytes": 4,
+      "stockBytesHex": "fcc10010",
+      "purpose": "HID 0x30 跳转表槽位（修复 LEN=1 通过 Hub Gu() + 立即调 0x1001D6DA + NVRAM 持久）"
+    },
+    {
+      "id": "uac1_fu2_cfg_descriptor",
+      "module": "Module A",
+      "xcodOffsetHex": "0x00C58A",
+      "runtimeVaHex": "0x1000C58A",
+      "lengthBytes": 162,
+      "stockBytesHex": "93073003",
+      "purpose": "13 B 原地补丁区间（0x00C58A..0x00C62A），恢复 UAC1 Feature Unit ID=2（0x1000EC9C，193 B -> 203 B，勘误 E-03）"
+    },
+    {
+      "id": "ep0_uac_get_trace",
+      "module": "v2-debug",
+      "xcodOffsetHex": "0x00DA08",
+      "runtimeVaHex": "0x1000DA08",
+      "lengthBytes": 4,
+      "stockBytesHex": "03453402",
+      "purpose": "v2-debug 专属：UAC1 Class-Interface EP0 GET (0x81..0x84/OTHER) 武装实时追踪钩子（未武装零开销）"
+    },
+    {
+      "id": "ep0_uac_set_trace",
+      "module": "v2-debug",
+      "xcodOffsetHex": "0x00DCE4",
+      "runtimeVaHex": "0x1000DCE4",
+      "lengthBytes": 4,
+      "stockBytesHex": "83576402",
+      "purpose": "v2-debug 专属：UAC1 Class-Interface EP0 SET_CUR (Mute/Vol/OTHER) 武装实时追踪钩子（未武装零开销）"
+    },
+    {
+      "id": "ota_wdt_delay_250ms",
+      "module": "Module D",
+      "xcodOffsetHex": "0x01B6B6",
+      "runtimeVaHex": "0x1001B6B6",
+      "lengthBytes": 6,
+      "stockBytesHex": "8565938585bb",
+      "purpose": "将 90 8B FF 提交后看门狗复位等待由 3000 ms 缩短至 250 ms"
+    },
+    {
+      "id": "ota_wdt_hard_reset",
+      "module": "Module D",
+      "xcodOffsetHex": "0x01B6CA",
+      "runtimeVaHex": "0x1001B6CA",
+      "lengthBytes": 14,
+      "stockBytesHex": "b707000a938707112324f00601a0",
+      "purpose": "先写 PICCONCLR=1 (0x430) 关全局中断并写 PICEN=0 (0x444) 屏蔽全部 32 路 IRQ，再跳入 C3 v2_ota_sw_reset 调用 RAM 常驻 sw_reset_kick(4) (0x00028874) 触发 LVDCON[24]=1 + sw_rst_flag=4 硬复位，绕过 MM3A power_on_check_do 关机门禁实现免按键冷启"
+    },
+    {
+      "id": "ota_disc_guard",
+      "module": "Module D",
+      "xcodOffsetHex": "0x01B702",
+      "runtimeVaHex": "0x1001B702",
+      "lengthBytes": 4,
+      "stockBytesHex": "ef60c02c",
+      "purpose": "跳往 iCache 锁定区 Cave C3 (0x1001BA08)，防止已提交后断连误调 unlock_code_fota 引发蓝灯死机"
+    },
+    {
+      "id": "pop_acm_i2s_reinit",
+      "module": "Module Pop Guard",
+      "xcodOffsetHex": "0x01D6DA",
+      "runtimeVaHex": "0x1001D6DA",
+      "lengthBytes": 4,
+      "stockBytesHex": "e702c208",
+      "purpose": "翻转 stock_acm_i2s_reinit 错误顺序：置 POP_DEFER_UNMUTE -> acm_init_all(16) 全程保持 0x0E -> 重配 I2S 与复位时钟 -> 15 ms 稳定后再按稳态受控解静音"
+    },
+    {
+      "id": "pop_i2s_exit_mute",
+      "module": "Module Pop Guard",
+      "xcodOffsetHex": "0x01D73C",
+      "runtimeVaHex": "0x1001D73C",
+      "lengthBytes": 4,
+      "stockBytesHex": "6f60806b",
+      "purpose": "挂钩 i2s_exit thunk：写 I2SCON0=0 硬杀时钟前先执行双片 ACM8625S 软静音斜坡 (0x0F->15ms->0x0E)"
+    },
+    {
+      "id": "pop_acm_mute_soft",
+      "module": "Module Pop Guard",
+      "xcodOffsetHex": "0x01D9EC",
+      "runtimeVaHex": "0x1001D9EC",
+      "lengthBytes": 4,
+      "stockBytesHex": "eff01ff4",
+      "purpose": "acm_init_all 开头改为幂等软静音斜坡 v2_acm_soft_mute_delay，避免 0 ms 硬切 Hi-Z/复位产生喀哒声"
+    },
+    {
+      "id": "pop_acm_unmute_gate",
+      "module": "Module Pop Guard",
+      "xcodOffsetHex": "0x01DA88",
+      "runtimeVaHex": "0x1001DA88",
+      "lengthBytes": 4,
+      "stockBytesHex": "eff0dfed",
+      "purpose": "acm_init_all 结尾受 POP_DEFER_UNMUTE / POP_ENTER_DEFER 与用户静音位门控，避免提前解静音"
+    },
+    {
+      "id": "keepalive_tick",
+      "module": "mm3a-switch",
+      "xcodOffsetHex": "0x01DDDC",
+      "runtimeVaHex": "0x1001DDDC",
+      "lengthBytes": 4,
+      "stockBytesHex": "ef30104f",
+      "purpose": "背景 BLE 保活定时心跳挂钩（ka_tick）"
+    },
+    {
+      "id": "msg794_flash_wear_guard",
+      "module": "Module B",
+      "xcodOffsetHex": "0x01E1F0",
+      "runtimeVaHex": "0x1001E1F0",
+      "lengthBytes": 4,
+      "stockBytesHex": "ef80607a",
+      "purpose": "门控 msg 0x794，阻止 HID 0x23/0x09/0x0F 即时擦写 SPI NOR Flash（ADR-002 / E-06）"
+    },
+    {
+      "id": "pop_btn_acm_guard",
+      "module": "Module Pop Guard",
+      "xcodOffsetHex": "0x01E326",
+      "runtimeVaHex": "0x1001E326",
+      "lengthBytes": 4,
+      "stockBytesHex": "eff06fe7",
+      "purpose": "物理模式键去冗余：常态 (0x4E55A!=0) 跳过 300 ms 冗余 acm_init_all 仅执行软静音，待机唤醒 (0x4E55A==0) 正常初始化"
+    },
+    {
+      "id": "pop_keep_user_mute",
+      "module": "Module Pop Guard",
+      "xcodOffsetHex": "0x01E460",
+      "runtimeVaHex": "0x1001E460",
+      "lengthBytes": 4,
+      "stockBytesHex": "ef60a02e",
+      "purpose": "替换 func_run_pre 中无条件清除 0x4E575 bit1 的 clear_mute_flag 调用，跨模式保护用户手动静音并维护 AUX/SPDIF/USB 模式切入延时门控"
+    },
+    {
+      "id": "keepalive_mode",
+      "module": "mm3a-switch",
+      "xcodOffsetHex": "0x01E4EA",
+      "runtimeVaHex": "0x1001E4EA",
+      "lengthBytes": 4,
+      "stockBytesHex": "8347094c",
+      "purpose": "模式切换时背景 BLE 保活挂钩（ka_mode）"
+    },
+    {
+      "id": "pop_aux_enter_settle",
+      "module": "Module Pop Guard",
+      "xcodOffsetHex": "0x01E5FA",
+      "runtimeVaHex": "0x1001E5FA",
+      "lengthBytes": 4,
+      "stockBytesHex": "ef20b007",
+      "purpose": "AUX MODE 7 开启模拟 ADC 期间保持 ACM8625S 静音，rt_thread_mdelay(40) 待直流偏置充电稳定后解静音"
+    },
+    {
+      "id": "pop_aux_exit",
+      "module": "Module Pop Guard",
+      "xcodOffsetHex": "0x01E606",
+      "runtimeVaHex": "0x1001E606",
+      "lengthBytes": 4,
+      "stockBytesHex": "ef202062",
+      "purpose": "AUX MODE 7 退出关闭模拟 ADC/I2S 前先执行双片 ACM8625S 软静音"
+    },
+    {
+      "id": "bt_disconnect_timeout",
+      "module": "Module B",
+      "xcodOffsetHex": "0x01E92C",
+      "runtimeVaHex": "0x1001E92C",
+      "lengthBytes": 4,
+      "stockBytesHex": "1307400b",
+      "purpose": "动态控制 180 s 蓝牙断连自动关机（依 v2_cfg_ram.flags.auto_sleep_enabled 决定 180 或 -1）"
+    },
+    {
+      "id": "pop_bt_exit",
+      "module": "Module Pop Guard",
+      "xcodOffsetHex": "0x01EC50",
+      "runtimeVaHex": "0x1001EC50",
+      "lengthBytes": 4,
+      "stockBytesHex": "efe0f067",
+      "purpose": "BT MODE 4 退出挂起 A2DP 前先软静音 ACM8625S 再执行 dac_dvol(0)"
+    },
+    {
+      "id": "keepalive_exit",
+      "module": "mm3a-switch",
+      "xcodOffsetHex": "0x01EC58",
+      "runtimeVaHex": "0x1001EC58",
+      "lengthBytes": 4,
+      "stockBytesHex": "ef30a036",
+      "purpose": "模式退出时背景 BLE 保活挂钩（ka_exit）"
+    },
+    {
+      "id": "usb_active_mode19",
+      "module": "mm3a-switch",
+      "xcodOffsetHex": "0x01EE3C",
+      "runtimeVaHex": "0x1001EE3C",
+      "lengthBytes": 2,
+      "stockBytesHex": "09e9",
+      "purpose": "USB 插线等待态 Mode 19 -> 6 自动激活修复"
+    },
+    {
+      "id": "pop_spdif_enter_settle",
+      "module": "Module Pop Guard",
+      "xcodOffsetHex": "0x01FAA8",
+      "runtimeVaHex": "0x1001FAA8",
+      "lengthBytes": 4,
+      "stockBytesHex": "ef40b12f",
+      "purpose": "SPDIF MODE 8/9 使能 RX 期间保持 ACM8625S 静音，rt_thread_mdelay(30) 待时钟/首帧稳定后解静音"
+    },
+    {
+      "id": "pop_spdif_exit",
+      "module": "Module Pop Guard",
+      "xcodOffsetHex": "0x01FAC6",
+      "runtimeVaHex": "0x1001FAC6",
+      "lengthBytes": 4,
+      "stockBytesHex": "ef40517d",
+      "purpose": "SPDIF MODE 8/9 退出关闭 RX/I2S 前先执行双片 ACM8625S 软静音"
+    },
+    {
+      "id": "pop_usb_enter_settle",
+      "module": "Module Pop Guard",
+      "xcodOffsetHex": "0x01FCA8",
+      "runtimeVaHex": "0x1001FCA8",
+      "lengthBytes": 4,
+      "stockBytesHex": "ef704044",
+      "purpose": "USB MODE 6 启动 UAC 并复位 I2S 后 rt_thread_mdelay(25) 稳定再受控解静音（覆盖 MODE 19 -> 6 路径）"
+    },
+    {
+      "id": "pop_usb_exit",
+      "module": "Module Pop Guard",
+      "xcodOffsetHex": "0x01FCCC",
+      "runtimeVaHex": "0x1001FCCC",
+      "lengthBytes": 4,
+      "stockBytesHex": "ef905644",
+      "purpose": "USB MODE 6 退出停止 UAC 与复位 I2S 前先执行双片 ACM8625S 软静音"
+    },
+    {
+      "id": "hid09_get_18band",
+      "module": "Module PEQ 18-Band",
+      "xcodOffsetHex": "0x01FE26",
+      "runtimeVaHex": "0x1001FE26",
+      "lengthBytes": 4,
+      "stockBytesHex": "1d44636c",
+      "purpose": "USB HID 0x09 GET 上界扩至 0..17 并按段选择 0x24FF0 或 R2(0x17FB4)"
+    },
+    {
+      "id": "hid09_set_18band",
+      "module": "Module PEQ 18-Band",
+      "xcodOffsetHex": "0x01FEE8",
+      "runtimeVaHex": "0x1001FEE8",
+      "lengthBytes": 4,
+      "stockBytesHex": "9d4ab384",
+      "purpose": "USB HID 0x09 SET 上界扩至 0..17、校验 in[6]<=1/filter<=5 并选基址"
+    },
+    {
+      "id": "hid09_trigger_18band",
+      "module": "Module PEQ 18-Band",
+      "xcodOffsetHex": "0x01FF5A",
+      "runtimeVaHex": "0x1001FF5A",
+      "lengthBytes": 4,
+      "stockBytesHex": "e39359f9",
+      "purpose": "USB HID 0x09 SET 触发条件扩为 band==7 || band==17 || in[6]==1（纯 RAM 生效）"
+    },
+    {
+      "id": "ble_ota_guard",
+      "module": "mm3a-switch",
+      "xcodOffsetHex": "0x0216B6",
+      "runtimeVaHex": "0x100216B6",
+      "lengthBytes": 4,
+      "stockBytesHex": "e7024208",
+      "purpose": "非稳定蓝牙模式下封锁 BLE FF15 OTA 入口（ota_guard）"
+    },
+    {
+      "id": "ble_queue_guard",
+      "module": "mm3a-switch",
+      "xcodOffsetHex": "0x02186A",
+      "runtimeVaHex": "0x1002186A",
+      "lengthBytes": 4,
+      "stockBytesHex": "2384c642",
+      "purpose": "BLE 入队白名单校验（queue_guard）"
+    },
+    {
+      "id": "bt_cfg_multipoint_override",
+      "module": "Module NVRAM Ext",
+      "xcodOffsetHex": "0x021F02",
+      "runtimeVaHex": "0x10021F02",
+      "lengthBytes": 4,
+      "stockBytesHex": "230af7e4",
+      "purpose": "BT 配置初始化覆盖 *(u8*)0x17E54=2 并强制 SYS+0x4F=0（解决 0x10021EF6 晚于 0x10024E34 覆盖问题）"
+    },
+    {
+      "id": "bt_cfg_post_stack_init",
+      "module": "Module NVRAM Ext",
+      "xcodOffsetHex": "0x021F52",
+      "runtimeVaHex": "0x10021F52",
+      "lengthBytes": 4,
+      "stockBytesHex": "efc04343",
+      "purpose": "BT 栈初始化 (0x1005E386) 返回后按 v2_cfg_ext.ext_flags.bit1 恢复游戏低延迟模式"
+    },
+    {
+      "id": "classic_tunnel_guard",
+      "module": "mm3a-switch",
+      "xcodOffsetHex": "0x022648",
+      "runtimeVaHex": "0x10022648",
+      "lengthBytes": 4,
+      "stockBytesHex": "e702a207",
+      "purpose": "非稳定蓝牙模式下封锁 Classic SPP/Vendor 隧道（classic_guard）"
+    },
+    {
+      "id": "mp3_prompt_mute_skip",
+      "module": "Module Pop Guard",
+      "xcodOffsetHex": "0x0236DE",
+      "runtimeVaHex": "0x100236DE",
+      "lengthBytes": 4,
+      "stockBytesHex": "83470406",
+      "purpose": "mp3_res_play 中 PROMPT_MUTE(0x4E54C)!=0 时跳过无效 MP3 播放循环直达 0x1002377A 状态恢复与 EQ/ACM 收尾，压缩 300 ms–1.2 s 切模黑洞"
+    },
+    {
+      "id": "sr_acm_i2s_reinit",
+      "module": "Module NVRAM Ext",
+      "xcodOffsetHex": "0x0237C0",
+      "runtimeVaHex": "0x100237C0",
+      "lengthBytes": 4,
+      "stockBytesHex": "ef90bff1",
+      "purpose": "采样率切换调用 stock_acm_i2s_reinit 后自动重应用非零 L/R 平衡衰减"
+    },
+    {
+      "id": "pop_unmute_sync_acm",
+      "module": "Module Pop Guard",
+      "xcodOffsetHex": "0x024742",
+      "runtimeVaHex": "0x10024742",
+      "lengthBytes": 4,
+      "stockBytesHex": "ef90c038",
+      "purpose": "hw_spk_unmute 调用 dac_dvol 后若 ACM8625S 仍处于静音态 (POP_ACM_MUTED==1) 则同步解除静音，防止静音态切模式后解静音无声"
+    },
+    {
+      "id": "boot_nvram_load",
+      "module": "Module B",
+      "xcodOffsetHex": "0x024E34",
+      "runtimeVaHex": "0x10024E34",
+      "lengthBytes": 4,
+      "stockBytesHex": "eff0dfcf",
+      "purpose": "开机加载 NVRAM Page 0 0xC0..0xCF 与 0xD0..0xDF 并恢复配置"
+    },
+    {
+      "id": "boot_acm_i2s_reinit",
+      "module": "Module NVRAM Ext",
+      "xcodOffsetHex": "0x024E82",
+      "runtimeVaHex": "0x10024E82",
+      "lengthBytes": 4,
+      "stockBytesHex": "ef809f85",
+      "purpose": "开机功放初始化调用 stock_acm_i2s_reinit 后自动重应用非零 L/R 平衡衰减"
+    },
+    {
+      "id": "boot_default_source",
+      "module": "Module B",
+      "xcodOffsetHex": "0x024EDC",
+      "runtimeVaHex": "0x10024EDC",
+      "lengthBytes": 4,
+      "stockBytesHex": "83c7b406",
+      "purpose": "开机默认输入源覆盖钩子（支持强制 0..4 或沿用上次源 0xFF）"
+    },
+    {
+      "id": "peq_18band_s11_hi",
+      "module": "Module PEQ 18-Band",
+      "xcodOffsetHex": "0x026794",
+      "runtimeVaHex": "0x10026794",
+      "lengthBytes": 4,
+      "stockBytesHex": "373e0910",
+      "purpose": "0x10026746 扩展 10 段基址高 20 位重定向（lui t3, 0x10093 -> lui t3, 0x18）"
+    },
+    {
+      "id": "peq_18band_s11_lo",
+      "module": "Module PEQ 18-Band",
+      "xcodOffsetHex": "0x0267AE",
+      "runtimeVaHex": "0x100267AE",
+      "lengthBytes": 4,
+      "stockBytesHex": "930d8e08",
+      "purpose": "0x10026746 扩展 10 段基址低 12 位重定向（addi s11, t3, 0x88 -> -0x48 指向 0x17FB8）"
+    },
+    {
+      "id": "peq_18band_biquad_safe",
+      "module": "Module PEQ 18-Band",
+      "xcodOffsetHex": "0x026918",
+      "runtimeVaHex": "0x10026918",
+      "lengthBytes": 4,
+      "stockBytesHex": "eff01f86",
+      "purpose": "挂钩 0x10026178 调用点：type_internal>4(Off) 直写 Q5.27 单位传递 [0x08000000,0,0,0,0]"
+    },
+    {
+      "id": "peq_18band_boot_load",
+      "module": "Module PEQ 18-Band",
+      "xcodOffsetHex": "0x027654",
+      "runtimeVaHex": "0x10027654",
+      "lengthBytes": 4,
+      "stockBytesHex": "eff0afb5",
+      "purpose": "冷启加载 Page 8 0x800 后续加载 0x840..0x88B 至 R2（坏块 0 写回并回退 0x10093088）"
+    },
+    {
+      "id": "gaia_f30_lr_persist",
+      "module": "Module C",
+      "xcodOffsetHex": "0x027D42",
+      "runtimeVaHex": "0x10027D42",
+      "lengthBytes": 4,
+      "stockBytesHex": "ef509f99",
+      "purpose": "BLE GAIA F30 L/R 写入时同步持久化至 v2_cfg_t 再调用 0x1001D6DA"
+    },
+    {
+      "id": "gaia_f5_0a05_18band",
+      "module": "Module PEQ 18-Band",
+      "xcodOffsetHex": "0x027F88",
+      "runtimeVaHex": "0x10027F88",
+      "lengthBytes": 4,
+      "stockBytesHex": "9307c003",
+      "purpose": "BLE GAIA F5 0x0A05 分页扩展（page=0 回 60 B，page=1 独立栈帧回 74 B，>=2 返 0x85 0x05）"
+    },
+    {
+      "id": "gaia_f5_0a06_18band",
+      "module": "Module PEQ 18-Band",
+      "xcodOffsetHex": "0x027FDC",
+      "runtimeVaHex": "0x10027FDC",
+      "lengthBytes": 4,
+      "stockBytesHex": "03474400",
+      "purpose": "BLE GAIA F5 0x0A06 扩展至 0..17 纯 RAM 生效、负增益/类型/长度严格校验"
+    },
+    {
+      "id": "gaia_dispatch_mux",
+      "module": "Module C",
+      "xcodOffsetHex": "0x0281B0",
+      "runtimeVaHex": "0x100281B0",
+      "lengthBytes": 4,
+      "stockBytesHex": "93f7e70f",
+      "purpose": "GAIA 分发扩展入口（挂接 F23 0x2E 与 F31 0x3E）"
+    },
+    {
+      "id": "spp_gaia_guard",
+      "module": "Module C",
+      "xcodOffsetHex": "0x028290",
+      "runtimeVaHex": "0x10028290",
+      "lengthBytes": 4,
+      "stockBytesHex": "eff07fee",
+      "purpose": "Classic RFCOMM GAIA 帧头与白名单校验（spp_guard）"
+    },
+    {
+      "id": "led_ws2812b_filter",
+      "module": "Module B",
+      "xcodOffsetHex": "0x0285B8",
+      "runtimeVaHex": "0x100285B8",
+      "lengthBytes": 4,
+      "stockBytesHex": "eff09ff0",
+      "purpose": "WS2812B 提交前单点拦截：应用 0..255 亮度缩放、自定义 24-bit RGB（mode=1）与音乐 VU 律动（mode=2）"
+    },
+    {
+      "id": "ble_att_guard",
+      "module": "mm3a-switch",
+      "xcodOffsetHex": "0x0590BC",
+      "runtimeVaHex": "0x100590BC",
+      "lengthBytes": 4,
+      "stockBytesHex": "e702a202",
+      "purpose": "BLE ATT 写入入口白名单拦截（非稳定蓝牙拒绝非法写入并回 ATT 0x08）"
+    },
+    {
+      "id": "acm_tbl_96k_l_end",
+      "module": "Module Pop Guard",
+      "xcodOffsetHex": "0x08FB35",
+      "runtimeVaHex": "0x1008FB35",
+      "lengthBytes": 1,
+      "stockBytesHex": "03",
+      "purpose": "ACM8625S 96k L 初始化表末 P00:04 由 0x03(Play) 改为 0x0E(MUTE|Hi-Z)，杜绝双片初始化未完成前提前解静音"
+    },
+    {
+      "id": "acm_tbl_48k_l_end",
+      "module": "Module Pop Guard",
+      "xcodOffsetHex": "0x0909A1",
+      "runtimeVaHex": "0x100909A1",
+      "lengthBytes": 1,
+      "stockBytesHex": "03",
+      "purpose": "ACM8625S 48k L 初始化表末 P00:04 由 0x03 改为 0x0E"
+    },
+    {
+      "id": "acm_tbl_96k_r_end",
+      "module": "Module Pop Guard",
+      "xcodOffsetHex": "0x09180D",
+      "runtimeVaHex": "0x1009180D",
+      "lengthBytes": 1,
+      "stockBytesHex": "03",
+      "purpose": "ACM8625S 96k R 初始化表末 P00:04 由 0x03 改为 0x0E"
+    },
+    {
+      "id": "acm_tbl_48k_r_end",
+      "module": "Module Pop Guard",
+      "xcodOffsetHex": "0x092679",
+      "runtimeVaHex": "0x10092679",
+      "lengthBytes": 1,
+      "stockBytesHex": "03",
+      "purpose": "ACM8625S 48k R 初始化表末 P00:04 由 0x03 改为 0x0E"
+    }
+  ],
+  "forbiddenCommands": [
+    {
+      "transport": "usb_hid_0x4b",
+      "commandHex": "0x3A",
+      "name": "USB_HID_OTA",
+      "errataRef": "E-15",
+      "permanentlyForbidden": true,
+      "reason": "XCOD 为单 Bank 原地覆写且 lock_code_fota 仅锁 2.5 KiB，未锁定 XIP 中的 USB HID 栈在擦写期触发 iCache 驱逐会导致不可逆硬砖；所有 Profile（含 v2-debug）永久禁止实现"
+    },
+    {
+      "transport": "usb_msc_scsi",
+      "commandHex": "0xF0",
+      "name": "USB_MSC_SCSI_OTA",
+      "errataRef": "E-15",
+      "permanentlyForbidden": true,
+      "reason": "单 Bank XCOD 擦写期存在未锁定 USB BOT XIP 驱逐硬砖风险，且会引入虚假存储卷与接口重编号；所有 Profile 永久禁止开放"
+    }
+  ],
+  "referenceAssets": [
+    {
+      "id": "mm3a-freq-response",
+      "localFile": "MM3A-freq-response.txt",
+      "remoteFile": "freq-response-file/uWXLfdybbi00Q90ZTYmDL.txt",
+      "sha256": "e9e86330b6814e2de686fa3e981168559335d63316ebd2602a8de54b990da4c4",
+      "note": "官方频响参考曲线（产品目录 freqResponse 字段）"
+    },
+    {
+      "id": "moondrop-link-apk",
+      "localFile": "moondroplink-android-release.apk",
+      "sha256": "04756b49acfea523758d68101c96c1824b7b209ae3a8836c07837088e795d2d5",
+      "note": "MOONDROP Link 2.0 Android APK 基线（仅记录校验值，不入 Git）"
+    },
+    {
+      "id": "fcc-external-photo",
+      "localFile": "fcc/External Photo.pdf",
+      "sha256": "2a7c49bacf86f4c36258d6ee143eb5258c510b7a501d90a36a033034e14d9910",
+      "note": "FCC 2AY45-MD-SP-007 外部结构照片"
+    },
+    {
+      "id": "fcc-internal-photo",
+      "localFile": "fcc/Internal Photo.pdf",
+      "sha256": "974908afb4f9c3938e06d2c02c29a2af5af3e8cffcb7f107b4225d8f644c1b19",
+      "note": "FCC 2AY45-MD-SP-007 内部主板拆解照片（确认 BT8961B、双 ACM8625S 与 CON3）"
+    },
+    {
+      "id": "fcc-user-manual",
+      "localFile": "fcc/user manual.pdf",
+      "sha256": "37b56cf4777ca04a4260272fe25c095249d03d591c7fe64f549796c3114c75bd",
+      "note": "FCC 2AY45-MD-SP-007 官方说明书（含 LHDC/UAC 2.0 印刷勘误核对依据）"
+    }
+  ]
+}

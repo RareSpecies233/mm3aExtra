@@ -1,0 +1,146 @@
+# MOONDROP MM3A v2-mini 最小自定义固件（mm3aExtra 自有新增档位，profile id = 4）
+#
+# 独立 profile（不继承 v2-lite/full），实际编译的模块仅：
+#   - module_a_uac1_fu2：10 块原地补丁，恢复 UAC1 Feature Unit ID=2（17 档主音量）
+#   - module_b_static_no_idle：静态禁用 1,139 s / 180 s / 9,000 s 三条自动休眠/关机路径
+#   - module_b_flash_wear_guard：保留 0x01/0x04/0x09 Flash 提交门控
+#   - module_b_hid_mini_brightness_snapshot：HID 0x25 仅亮度（Stock）与 HID 0x26 page0/1 只读快照/遥测
+#   - module_d_ota_disc_guard：OTA 断连保护
+#   - module_pop_guard：切源/重初始化防爆音保护
+# 不启用：mm3a-switch、18 段 PEQ、BLE F31、动态休眠、自定义 RGB、VU 律动、游戏低延迟、
+# 平衡、单声道、私有主音量、HID 0x3B/0x3C/0x3D/0x3E、有线 OTA（0x3A / 0xF0）。
+
+[profile]
+id = "v2-mini"
+v2_profile_id = 4
+baseline_version = "1.2.5"
+description = "mm3aExtra 最小自定义固件：UAC1 17 档音量 + 静态禁自动休眠 + 仅亮度 LED + 只读快照/VU/采样率；保留原厂 BLE F5 语义"
+status = "executable"
+allow_wired_ota = false
+on_demand_ram_only = false
+forbidden_commands = ["0x3A", "0xF0"]
+
+[modules]
+enabled = [
+  "module_a_uac1_fu2",
+  "module_b_flash_wear_guard",
+  "module_b_static_no_idle",
+  "module_b_hid_mini_brightness_snapshot",
+  "module_d_ota_disc_guard",
+  "module_pop_guard",
+]
+
+[module_status]
+module_a_uac1_fu2 = "executable"
+module_b_flash_wear_guard = "executable"
+module_b_static_no_idle = "executable"
+module_b_hid_mini_brightness_snapshot = "executable"
+module_d_ota_disc_guard = "executable"
+module_pop_guard = "executable"
+
+[caves]
+# R1 为零初始化的 v2_cfg RAM 镜像；C1/C2/C3/C6/C13/C18/C19 为本档实际写入的代码洞。
+required = ["R1", "C1", "C2", "C3", "C6", "C13", "C18", "C19"]
+
+[asm]
+linker_script = "../ld/v2_layout.ld"
+include_dirs = ["../src"]
+defines = ["V2_PROFILE_ID=4", "V2_ENABLE_MINI"]
+sources = [
+  "../src/module_d_ota.S",
+  "../src/module_b_ram_sleep.S",
+  "../src/module_b_core.S",
+  "../src/module_b_hid.S",
+  "../src/module_pop_guard.S",
+  "../src/module_mini.S",
+]
+
+[[patches]]
+id = "uac1_fu2_ac_len"
+module = "module_a_uac1_fu2"
+anchor = "uac1_fu2_cfg_descriptor"
+xcod_offset = "0x00C58A"
+expect_bytes = "93073003"
+patch_bytes = "9307d003"
+description = "addi a5, zero, 0x33 -> 0x3d（spk+mic 时的 AC 长度）"
+
+[[patches]]
+id = "uac1_fu2_lui_src"
+module = "module_a_uac1_fu2"
+anchor = "uac1_fu2_cfg_descriptor"
+xcod_offset = "0x00C59E"
+expect_bytes = "b7c50010"
+patch_bytes = "b7f50010"
+description = "lui a1, 0x1000c -> 0x1000f"
+
+[[patches]]
+id = "uac1_fu2_chain_len"
+module = "module_a_uac1_fu2"
+anchor = "uac1_fu2_cfg_descriptor"
+xcod_offset = "0x00C5A2"
+expect_bytes = "5546"
+patch_bytes = "7d46"
+description = "c.li a2, 0x15 -> 0x1f（31B 终端链）"
+
+[[patches]]
+id = "uac1_fu2_src_addr"
+module = "module_a_uac1_fu2"
+anchor = "uac1_fu2_cfg_descriptor"
+xcod_offset = "0x00C5A4"
+expect_bytes = "93858579"
+patch_bytes = "9385c5c9"
+description = "addi a1, a1, 0x798 -> -0x364（0x1000ec9c）"
+
+[[patches]]
+id = "uac1_fu2_as_dst"
+module = "module_a_uac1_fu2"
+anchor = "uac1_fu2_cfg_descriptor"
+xcod_offset = "0x00C5BA"
+expect_bytes = "13055401"
+patch_bytes = "1305f401"
+description = "addi a0, s0, 0x15 -> 0x1f（AS 拷贝目标偏移）"
+
+[[patches]]
+id = "uac1_fu2_as_alt0_ifnum"
+module = "module_a_uac1_fu2"
+anchor = "uac1_fu2_cfg_descriptor"
+xcod_offset = "0x00C5C4"
+expect_bytes = "a30b2401"
+patch_bytes = "a3002403"
+description = "sb s2, 0x17(s0) -> 0x21(s0)（AS Alt0 bInterfaceNumber）"
+
+[[patches]]
+id = "uac1_fu2_as_alt1_ifnum"
+module = "module_a_uac1_fu2"
+anchor = "uac1_fu2_cfg_descriptor"
+xcod_offset = "0x00C5C8"
+expect_bytes = "23002403"
+patch_bytes = "23052403"
+description = "sb s2, 0x20(s0) -> 0x2a(s0)（AS Alt1 bInterfaceNumber）"
+
+[[patches]]
+id = "uac1_fu2_as_alt2_ifnum"
+module = "module_a_uac1_fu2"
+anchor = "uac1_fu2_cfg_descriptor"
+xcod_offset = "0x00C5CC"
+expect_bytes = "230a2405"
+patch_bytes = "230f2405"
+description = "sb s2, 0x54(s0) -> 0x5e(s0)（AS Alt2 bInterfaceNumber）"
+
+[[patches]]
+id = "uac1_fu2_cursor_advance"
+module = "module_a_uac1_fu2"
+anchor = "uac1_fu2_cfg_descriptor"
+xcod_offset = "0x00C5D4"
+expect_bytes = "13046408"
+patch_bytes = "13040409"
+description = "addi s0, s0, 0x86 -> 0x90（游标前进 +10B）"
+
+[[patches]]
+id = "uac1_fu2_ac_wtotal"
+module = "module_a_uac1_fu2"
+anchor = "uac1_fu2_cfg_descriptor"
+xcod_offset = "0x00C62A"
+expect_bytes = "d547"
+patch_bytes = "fd47"
+description = "c.li a5, 0x15 -> 0x1f（AC wTotalLength 0x1e -> 0x28）"

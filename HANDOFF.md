@@ -1,111 +1,102 @@
-# HANDOFF — mm3aExtra 起始状态
+# HANDOFF — mm3aExtra 实现状态
 
 > 更新时间：2027-01-01
-> 当前阶段：仓库已准备，尚未实现新工具，未执行任何设备写操作。
+> 当前阶段：**离线实现与验证已完成；未连接、未刷写任何实体设备。**
 
-## 1. 任务
+## 1. 已交付（代码）
 
-在新仓库 `mm3aExtra` 中实现：
+- `crates/mm3a-usb` → 可执行 `mm3a-usb`（日常 USB HID CLI）与 `mm3a-hid-probe`（Gate 0 只读探针）。
+  - `info`、`status [--json]`、`watch [--json] [--interval-ms]`、`brightness get [--json]`、`brightness set <0..255> [--persist] [--json]`。
+  - 唯一帧白名单：`0x0C` 读、`0x26 page=0/1` 读、`0x25` 读、`0x25` 固定 Stock 亮度写。无 raw 写、OTA、清配对、关机、音量。
+  - 传输抽象 + mock；真实 `hidapi` 适配保守接受 64 B（含 `0x4B`）或 63 B（缺 `0x4B` 时补回）回包，其它形态报协议错误。
+- `crates/mm3a-fw` → 可执行 `mm3a-fw`（固件生命周期工具）。
+  - `firmware fetch --version 1.2.5 [--output DIR] [--force] [--json]`：curl 下载；已存在但无效时**拒绝覆盖**（除非 `--force`）；校验大小/SHA-256/容器/Boot Tag/ROM Product ID/官方版本。
+  - `firmware inspect <file> [--json]`：任意 `.fot` 只读结构摘要、解密 XCOD/XRES 摘要、profile 分类（stock / known_modified / unrecognized）。
+  - `firmware diff <before> <after> [--json] [--report PATH]`：XCOD/XRES 变化字节与连续区间、命中代码洞、洞外改动字节数、bundle 锚点对照。
+  - `firmware build --profile <name|toml> --baseline <fot> --out <fot> [--manifest PATH] [--xres-silent-pack] [--force] [--json]`：调用自有 Python 构建器（RV32IMC LLVM），再用 Rust 内嵌 bundle 逐字节复核；仓库内输出只允许 `artifacts/` 或 `firmware-cache/`。
+  - `firmware verify <file> [--profile NAME] [--baseline PATH] [--unicorn] [--json]`：静态门禁 + 从官方 1.2.5 与内嵌 bundle 逐字节重建比对；`--unicorn` 调对应仿真脚本，skipped/fail 不算 pass（退出 5）。
+  - `firmware flash --image <fot> [--device SEL] [--dry-run] [--yes] [--ack-usb-unplugged] [--ack-stable-power] [--json]`：只走 BLE FF15；真实刷写需 `--yes`，TTY 下额外输入 `FLASH`，非 TTY 还需两个 ack 旗标；失败不重试、不自动回滚；终块 `90 8B FF` 后强制保持连接 ≥5 秒。
+  - 退出码：1 用法 / 2 输入 / 3 网络 / 4 完整性 / 5 构建验证 / 6 设备身份 / 7 BLE 传输 / 8 未确认 / 9 预检。JSON 模式 stdout 恒为单对象（成功或 `{ok:false,error}`），诊断在 stderr。
+- `firmware/` 为自有可改的构建树（复制自上游 746bfde 并扩展）：
+  - 新增 `patches/profiles/v2-mini.toml`（独立 profile）、`patches/src/module_mini.S`、`patches/bundles/v2-mini.json`；
+  - `module_b_core.S` 增加 `#ifdef V2_ENABLE_MINI` 的 RAM flags 清理；
+  - `baselines/manifest.json` 增加 `"4": "v2-mini"`；
+  - 新增 `tools/mm3a_mini_unicorn_verify.py`（v2-mini 专用离线验证）。
+- `crates/mm3a-protocol`、`crates/mm3a-fot`、`crates/mm3a-transport` 为复制并扩展的自有代码：
+  - `V2_PROFILE_ID_MINI = 4`、`FirmwareTrack::V2Mini`、快照/GAIA/策略解码支持；
+  - `builtin_patch_bundle("v2-mini", …)` 内嵌、检测识别 v2-mini。
+- `docs/V2MINI_DESIGN.md`：v2-mini 模块边界、HID 帧格式/错误回包、v2_cfg/NVRAM 字节、差异表与未验证项。
 
-- 日常 USB CLI：亮度读写、状态快照、VU、采样率；
-- 固件工具链：官方与修改版 `.fot` 的获取、检查、构建、验证、差异报告与受控 BLE 刷写；
-- 最小自定义固件 `v2-mini` 的构建准备。
+## 2. 实际运行的验证（2027-01-01）
 
-用户当前明确需要的固件能力只有：
+环境：macOS arm64；rustc/cargo 1.101.0；Homebrew LLVM 22.1.8（clang/ld.lld/llvm-objcopy/llvm-objdump）；仓库 `.venv` 含 unicorn 2.1.4、capstone 5.0.7、pyelftools。
 
-1. 系统原生音量；
-2. 禁用所有自动休眠；
-3. 指示灯亮度可调；
-4. 原子状态快照、VU、采样率遥测；
-5. 兼容当前官方 App。
+- `MM3A_REQUIRE_FIRMWARE=1 cargo test --workspace` → 全部通过。关键计数：
+  - `mm3a-usb`：94 passed（84 库单测 + 10 二进制测试）；clippy 0 警告。
+  - `mm3a-fw`：offline_cli 16 passed + **ota_mock 8 passed**（1674 块全流程、版本应答错、设备错误码、ACK 超时、错序、MTU 过小、初始断连、flash 未确认退出 8）。
+  - `mm3a-protocol` / `mm3a-fot` / `mm3a-transport` 原有及扩展测试全部通过。
+- `python firmware/tools/build_patch.py --validate-profiles` → 4 个 profile 通过。
+- `mm3a-fw firmware build --profile v2-mini …` → 产物 857,088 B，SHA-256 `21818b1469f7448a9ebd3967dc312aa182bc7d108a89bf3cd36cd94285e0dc42`，48 块 / 1,414 B，不可变区与 XRES 未变；Rust 内嵌 bundle 重建逐字节一致。
+- `mm3a-fw firmware verify artifacts/v2-mini/v2-mini.fot --unicorn --json` → `verified_static_and_unicorn`；v2-mini 专用 Unicorn 用例 **M-01..M-07 全 PASS**（详见 docs/V2MINI_DESIGN.md §7）。
+- 既有三档回归：`v2-lite` `14aa8121758f97e3…`（62 块/1971 B）、`v2-full` `77fdbb27ae05af1f…`（96/6563）、`v2-debug` `6b3116127278837a…`（101/7695），均与内嵌 bundle 逐字节一致；三档均通过 `mm3a-fw firmware verify artifacts/regression/<profile>.fot --unicorn --json`（exit 0，`verified_static_and_unicorn`），上游 Unicorn 套件实际运行通过。
+- `mm3a-fw firmware verify firmware-cache/MM3A-1.2.5.fot` → `verified_stock`；错误 profile 请求退出 5；缺失 Python 时 `--unicorn` 报 skipped 并退出 5。
+- **未运行**：任何真实 HID/BLE 访问、Gate 0 实机探针、flash dry-run/真刷、设备重启或官方 App 兼容性测试。仅构建了探针/刷写代码并完成 mock。
 
-**不要求** 18 段 PEQ、动态休眠开关、BLE F31、RGB、VU 律动、平衡、单声道、游戏低延迟、输入切换等。若沿用 `v2-lite` 会附带部分额外能力，必须在文档中明确它们不是验收要求。
+## 3. 复现命令
 
-## 2. 已完成的准备工作
+```bash
+export PATH="/opt/homebrew/opt/llvm/bin:/opt/homebrew/opt/lld/bin:$HOME/.cargo/bin:$PATH"
+python3 -m venv .venv && .venv/bin/pip install unicorn capstone pyelftools   # 仅仿真需要
 
-- 创建独立 Git 仓库 `mm3aExtra`。
-- 复制 `mm3a-studio` 工作树到 `reference/mm3a-studio/`（不含 `.git`，上游 HEAD `746bfde`）。这是只读参考，不是本仓库的发布代码。
-- 缓存官方 1.2.5 `.fot` 到 `firmware-cache/MM3A-1.2.5.fot`（Git 忽略），SHA-256 已复核。
-- 写入本仓库自己的需求、流程、协议、任务文档与 Agent 约束。
-- 添加官方固件下载校验脚本 `tools/fetch_official_firmware.py`。
+cargo test -p mm3a-usb
+MM3A_REQUIRE_FIRMWARE=1 cargo test -p mm3a-fw
+MM3A_REQUIRE_FIRMWARE=1 cargo test --workspace
 
-## 3. 已独立核实的固件事实
+# 构建 v2-mini（需要本地官方缓存；产物只写 Git 忽略目录）
+.venv/bin/python firmware/tools/build_patch.py \
+  --profile firmware/patches/profiles/v2-mini.toml \
+  --baseline firmware-cache/MM3A-1.2.5.fot \
+  --out artifacts/v2-mini/v2-mini.fot \
+  --manifest-out artifacts/v2-mini/v2-mini.build.json
 
-这些结论来自对官方 1.2.5 与 `reference/mm3a-studio` 的静态、离线核对，不代表任何自定义镜像已经实机通过：
+# 或走 CLI（自动补 PATH、用内嵌 bundle 复核）
+cargo run -p mm3a-fw -- firmware build --profile v2-mini \
+  --baseline firmware-cache/MM3A-1.2.5.fot --out artifacts/v2-mini/v2-mini.fot --force
+cargo run -p mm3a-fw -- firmware verify artifacts/v2-mini/v2-mini.fot --unicorn --json
+.venv/bin/python firmware/tools/mm3a_mini_unicorn_verify.py \
+  --fot artifacts/v2-mini/v2-mini.fot --baseline firmware-cache/MM3A-1.2.5.fot
 
-- 官方 1.2.5 `.fot`：857,088 B，SHA-256 `e5e65eb57442ca1118b0a94057cb71356153391c5880666329cc04fe9c74a95e`，`FOT\0`，Boot Tag `QUEN`。
-- `.fot` 的 `XCOD` 可按仓库公开的 LFSR 参数解密（多项式 `0xA3000000`，`XCOD` 基密钥 `0xCFD86F58`，按扇区 CRC 调钥）；重打包会重算扇区 CRC、聚合 CRC、区域表 CRC、INFO 头校验与镜像头。
-- 使用独立脚本核对：67 个补丁锚点原字节全部吻合；27 个声明代码洞在明文里全为零；三档 bundle 所有 `expectBytes` 全部吻合，补丁区间无重叠。
-- 三档规模（明文改动字节数）：`v2-lite` 12 洞 / 62 块 / 1,971 B；`v2-full` 24 洞 / 96 块 / 6,563 B；`v2-debug` 27 洞 / 101 块 / 7,695 B。
-- UAC1 音量恢复：原厂 `XCOD+0xC798` 是去掉 Feature Unit 的 21 B 链；`XCOD+0xEC9C` 保留了带 `FU ID=2` 的 31 B 链。`Module A` 以 13 字节原地补丁让描述符生成器改用后者，193 B → 203 B。
-- 这条音量是 BT8961B 固件在 I2S 输出前执行的数字主音量，不是 macOS 软件音量，不是 DSP `PRE_GAIN`，也不是 ACM8625S 的数字音量。
-- `v2-lite` 的静态 `no-idle` 在汇编中封住 1,139 秒无信号待机、180 秒蓝牙断连关机、9,000 秒开机自动关机；它不提供运行时开关，也不禁用手动关机。
-- `v2-full` 的 `HID 0x25` 亮度/`HID 0x26` 快照/`HID 0x3B` 遥测与 18 段 PEQ 偶合在同一批模块中；做 `v2-mini` 必须裁剪，不能只改 profile 名称。
+cargo run -p mm3a-usb -- --help
+cargo run -p mm3a-usb --bin mm3a-hid-probe -- --help   # 不要运行于真机，除非已获授权
+```
 
-### 3.1 本仓库准备阶段已实际运行的检查（2027-01-01）
+`firmware-cache/`、`artifacts/` 已 Git 忽略；`target/`、`.venv/` 也忽略。`Cargo.lock` 建议入库以固定依赖。
 
-- `python3 tools/fetch_official_firmware.py --verify-only` → 通过。
-- `python3 tools/fetch_official_firmware.py`（缓存命中）→ 通过。
-- `python3 tools/fetch_official_firmware.py --json` → 通过，单行 JSON。
-- `python3 reference/mm3a-studio/firmware/tools/mm3a_fot_tool.py inspect firmware-cache/MM3A-1.2.5.fot` → 完整性通过，XCOD/XRES 聚合 CRC 与组件哈希已打印。
-- `python3 reference/mm3a-studio/firmware/tools/build_patch.py --validate-profiles` → 三档静态元数据校验通过；输出明确提示**未检测到 `clang`/`ld.lld`**，因此本次没有运行编译、补丁构建或 Unicorn 仿真。
+## 4. 关键设计决定 / 已知限制
 
-下一次开工先解决工具链缺失，或记录为阻塞；不要把“元数据校验通过”写成“固件构建/仿真通过”。
+- **v2-mini 亮度线协议**：沿用上游 `HID 0x25` 的 6 字节形状 `[mode=0, bri, 0,0,0, persist]`；固件拒绝非 Stock 模式、非零 RGB、persist 非 0/1、长度非 6。GET 返回 5 字节 `[0,bri,r,g,b]`。CLI 在 SET 后 GET 回读确认。没有引入独立的 RGB/VU 模式。
+- **v2-mini 遥测**：实现 `0x26 page=0/1`；不实现 `0x3B`。`max_peq_bands=0`、`ext_cap_bits=0`。非法页/未知/不支持命令无回复（表现为超时），不伪造错误码。
+- **v2-mini NVRAM**：复用 `v2_cfg`（Page0 0xC0..0xCF），亮度字节为 cfg 偏移 6；冷启只保留 `LR_REVERSE` 标志在 RAM（不回写），空/坏 CRC 用默认亮度 255 且零写入。
+- **Flash 安全语义**：真实刷写缺 `--yes` / 非 TTY 缺 ack → 退出 8，且在 BLE 访问前返回（有测试）。`--dry-run` 仍会扫描/连接 BLE 并做文件与 GAIA F0 型号/版本预检，只是不发送 Auth/Version/Start/数据块。
+- **真实 BLE 未实机验证**：`flash` 的 `NativeBleTransport` 路径依赖 btleplug/CoreBluetooth；扫描、连接、GAIA F0 预检、FF15 写入都未在真机运行。USB 是否已拔线没有自动检测，依赖交互提示或非 TTY 的 `--ack-usb-unplugged`。供电稳定同样依赖用户确认。
+- **Gate 0 未决**：`mm3a-usb`/`mm3a-hid-probe` 的真实 `hidapi` 回包（64/63 B 形态、macOS 是否收到 `0x4B` 输入报告）仍未实测；在授权运行探针前，不能宣称 `status`/`watch` 实机可用。
+- **CLI 退出码边界**：`mm3a-usb` 对原厂不支持/不回复的私有命令按读超时退出 3（不是 5）；`Unsupported=5` 类型保留但无自动触发路径（设备没有显式 unsupported 帧）。`info` 能力字段为 `unknown`，不猜测固件版本。
+- **verify 范围**：`--unicorn` 已对 v2-mini（专用 M-01..M-07）与既有三档 v2-lite/v2-full/v2-debug（上游套件）全部实际运行通过。stock 官方镜像的 `--unicorn` 标记为 not_applicable（仅哈希/结构验证）。
+- **工具链依赖**：v2-mini 哈希基于 LLVM 22.1.8；换 LLVM 版本可能得到不同但静态合法的字节（可用 `mm3a-fw verify` 复核）。Python 构建/仿真依赖 `.venv` 或 `MM3A_PYTHON`。
+- **许可**：上游快照/复制代码的许可仍未确认（见 THIRD_PARTY_NOTICES.md）；不要公开分发前未确认。
 
-## 4. 关键兼容性陷阱
+## 5. 下一步（全部需要用户当次明确授权）
 
-### 4.1 官方手机 App 的 BLE PEQ 保存
+1. **Gate 0**：授权后先跑 `mm3a-hid-probe`（只读 `0x26 page=0`，发送后等 1 s），记录设备路径、帧十六进制、errno/超时；若原生 `hidapi` 收不到 `4B` 回包，更新 HANDOFF 并评估修改 HID 描述符或走 BLE（方案 A/B/C，见 docs/USBCLI_SPEC.md §8），不要擅自换路径。
+2. 若 Gate 0 通过：在授权下做只读 `mm3a-usb info/status/watch` 采样，然后单独授权 `brightness set 0/128/255`（先不带 `--persist`，再做一次 `--persist` 重启保持）。
+3. 固件：明确授权目标与镜像后，先真机验证官方 1.2.5 现状与 `flash --dry-run`；真实刷入 v2-mini 前准备官方 1.2.5 回滚包、拔 USB、稳定供电、关闭其他客户端；首次刷入后可能需要长按 2–3 秒开机。
+4. 兼容性：官方 Hub 网页 USB（UAC1 17 档音量、原厂保存、PEQ/其他开关）、官方手机 App BLE（F5 8 段保存后重启仍保留）、静态 no-idle 长时路径、亮度重启保持、手动关机/按键。
+5. 未决用户决策：官方客户端版本基线；亮度 `set` 默认临时 vs 持久（当前规格：默认临时，`--persist` 才写）；原生 HID 读不到时改描述符还是 BLE；是否长期维护 v2-mini 对上游的跟踪；新仓库许可证。
 
-- 原厂 `F5 0x0A06` 在写到最后一段（索引 7）时自动写 Flash。
-- `v2-full`/`v2-debug` 的 `v2_gaia_f5_0a06_hook` 将其改成纯 RAM，必须由私有 `F31 op 0x10` 才持久化。
-- 官方网页走 USB HID，可使用原厂 `0x01`/`0x04` 保存；但官方手机 App 不会发私有 F31。
-- 因此 `v2-mini` 不应启用 `v2-full` 的 BLE PEQ 改写，除非另行验证官方手机 App 的保存行为。
-- `v2-lite` 未拦截 BLE F5，保住了原厂自动保存语义。
+## 6. 关键参考
 
-### 4.2 新 profile 需要全链路注册
-
-现有工具只支持 `v2-lite`/`v2-full`/`v2-debug`：
-
-- `firmware/baselines/manifest.json` 的 `nvramLayout.profileIds` 只有 1/2/3；
-- `crates/mm3a-fot/src/patcher.rs` 只内嵌三份 bundle，检测函数只认三档；
-- OTA 服务的 `OtaTargetProfile`、检测结果、前端类型也只认三档。
-
-新增 `v2-mini` 必须同时处理 profile ID、bundle、检测/识别、OTA 目标、文档和测试。不要复用旧 ID。
-
-### 4.3 原生 HID 输入报告尚未定论
-
-- 旧 HANDOFF 的实机探针记录：在 macOS 通过 IOKit `IOHIDDeviceSetReport` 可以写，但原厂从未收到输入报告；只有 Chrome WebHID 收到。
-- 上游项目却使用 `hidapi` 的 `read_timeout` 作为原生 HID 读取方式，并声称已实机使用。
-- 两者冲突。**这是 Gate 0，必须先用最小探针在当前 Mac 上验证 `0x26`/`0x3B` 回包是否能经 `hidapi` 读到。** 在验证前不要假设原生 HID 回包可用，也不要直接写完整 UI。
-
-### 4.4 刷写和回滚边界
-
-- 官方仅支持 BLE FF15 无线 OTA；项目明确禁止 USB HID `0x3A` 与 MSC `0xF0` 有线刷写。
-- `XCOD` 单 Bank 原地覆写；刷写中断电、BLE 异常或刷入坏补丁都可能硬砖。
-- 没有已验证的 UART/USB/Mask ROM 救砖路径。
-- 官方 1.2.5 回滚包只在设备仍能启动并可建立 BLE 时有用。
-- 从原厂首次刷入自定义镜像仍走原厂 OTA 路径；刷后可能蓝灯待机，需要长按 2–3 秒开机。`v2` 的 Module D 自动复位保护只对后续 `v2→v2` 升级生效。
-
-## 5. 上游文档中需要警惕的矛盾
-
-- README 宣称已发布 `v1.0.0`、全平台安装包和 Sigstore 证明；核查时 GitHub Releases 为空、无 tag，仓库也无 `LICENSE` 文件。
-- README 称“已实机验证”，但架构文档仍把“真实 UAC1 枚举”“立即断连 250 ms 冷启”等列为待实机验证；真机签收表的日期、哈希、日志、签名均为空。
-- 文档多处使用“完全零磨损”“随时无损回滚”等绝对措辞；实际 PEQ 保存仍会写 Flash，断电仍可能硬砖。
-- 上游的 `v2-full` 文档把 HID `0x25`/`0x26` 与 18 段 PEQ/动态休眠捆在一起；做最小固件必须读汇编源码确认依赖，不要照抄 README 的功能表。
-
-## 6. 下一步（建议顺序）
-
-1. **Gate 0 传输探针**：设计并运行最小只读 HID 探针（不刷机、不写设备参数），确认 macOS `hidapi` 是否能收到 `0x26`/`0x3B` 回包；同时记录 IOKit/Chrome WebHID 对照结果。
-2. **明确工具边界**：`mm3a-usb` 日常 CLI 与 `mm3a-fw` 固件工具分开；刷写仅在后者。
-3. **先做只读与离线可复现**：`mm3a-fw inspect`、`fetch`、`verify`，再实现 `build`，最后才是 `flash`。
-4. **`v2-mini` 设计**：从 `v2-lite` 复用 UAC1 + 静态 no-idle，从 `v2-full` 只取亮度与快照/遥测，写清模块依赖、NVRAM 字节、HID 帧格式、profile ID。
-5. **兼容性矩阵**：官方网页 USB、官方手机 App BLE、系统音量、禁休眠、亮度、遥测、恢复出厂/手动关机。
-6. **实机前**：静态门禁、离线模拟、测试向量、mock 传输；实机只由用户在明确授权后做。
-
-## 7. 未决事项
-
-- 官方客户端兼容性的具体版本基线（Hub 网页版本、手机 App 版本/平台）。
-- `mm3a-usb` 的亮度默认是临时还是持久化（当前规格建议默认临时，`--persist` 才写 Flash）。
-- `v2-mini` 的 profile ID 分配（不要复用 1/2/3）。
-- 原生 HID 读取不可用时：修改 HID 输入报告声明，还是改用 BLE。
-- 亮度持久化使用新的 NVRAM 字段还是复用 `v2_cfg_t` 的未用字节。
+- 上游快照：`reference/mm3a-studio/`（只读，HEAD 746bfde）。
+- 协议/硬件：`reference/mm3a-studio/docs/HARDWARE_PROTOCOL_SPEC.md`、`docs/PROTOCOL_NOTES.md`。
+- 固件构建/仿真：`reference/mm3a-studio/firmware/README.md`；自有构建树 `firmware/`。
+- 安全边界：`reference/mm3a-studio/SECURITY.md`、`docs/FIRMWARE_WORKFLOW.md` §6。
+- 原准备阶段事实（官方哈希、三档规模、UAC1/休眠/亮度地址）保留在 `docs/PROTOCOL_NOTES.md` 与 `docs/V2MINI_DESIGN.md`。

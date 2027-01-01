@@ -1,0 +1,25 @@
+[package]
+name = "mm3a-fw"
+version = "0.1.0"
+edition = "2024"
+description = "MOONDROP MM3A 固件生命周期工具：获取、检查、差异、构建、验证与受控 BLE FF15 刷写"
+authors = ["mm3aExtra contributors"]
+
+[[bin]]
+name = "mm3a-fw"
+path = "src/main.rs"
+
+[dependencies]
+clap.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+sha2.workspace = true
+thiserror.workspace = true
+mm3a-fot.workspace = true
+mm3a-protocol.workspace = true
+mm3a-transport.workspace = true
+tokio.workspace = true
+futures-core.workspace = true
+
+[lints]
+workspace = true

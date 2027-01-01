@@ -2,6 +2,7 @@
 
 > 规则：每个里程碑都有可验证产出；未运行的检查写“未运行”，不得写成通过。
 > 涉及真实设备的任务只有在用户当次明确授权后才能执行。
+> 更新时间：2027-01-01。证据与命令见 [HANDOFF.md](../HANDOFF.md)、[V2MINI_DESIGN.md](V2MINI_DESIGN.md)。
 
 ## M0 — 仓库准备（已完成）
 
@@ -10,99 +11,99 @@
 - [x] 缓存并复核官方 1.2.5 `.fot`
 - [x] 编写 `AGENTS.md`、`HANDOFF.md`、工具规格、固件流程、协议笔记
 - [x] 编写官方固件下载校验脚本
-- [x] 运行下载/校验脚本、上游 `.fot` 检查器与 profile 静态校验（已验证项与工具链缺失见 `HANDOFF.md` §3.1）
+- [x] 运行下载/校验脚本、上游 `.fot` 检查器与 profile 静态校验（见 HANDOFF §2）
 
 ## M1 — 传输探针与工具脚手架
 
-- [ ] 选定项目布局（建议 `crates/mm3a-usb`、`crates/mm3a-fw`、可选共享 `crates/mm3a-device`）
-- [ ] 初始化 Rust workspace 或等价的独立工程
-- [ ] 实现最小 HID 只读探针（可以单独 binary/example）
-- [ ] 在目标 macOS 上验证 `hidapi` 能否发送 `HID 0x26` 并收到 `0x4B` 回包（**需要用户授权接触设备**）
-- [ ] 记录结果：成功、超时、枚举不到、权限问题，还是必须改走 BLE/描述符
-- [ ] 根据 Gate 0 结果更新 `HANDOFF.md`；未通过前不写完整 `status/watch`
+- [x] 选定项目布局：`crates/mm3a-usb`、`crates/mm3a-fw`、自有复制的 `mm3a-protocol`/`mm3a-fot`/`mm3a-transport`、`firmware/` 构建树
+- [x] 初始化 Rust workspace（Cargo.toml/Cargo.lock）
+- [x] 实现最小 HID 只读探针 `mm3a-hid-probe`（只发 `0x26 page=0`，等待 `0x4B` 回包；不写设备）
+- [ ] 在目标 macOS 上验证 `hidapi` 能否发送 `HID 0x26` 并收到 `0x4B` 回包（**需要用户当次明确授权；未运行**）
+- [ ] 记录实机结果：成功、超时、枚举不到、权限问题，还是必须改走 BLE/描述符（**待上项；未运行**）
+- [x] 根据 Gate 0 结果更新 HANDOFF（已写明未通过/未运行；通过前不宣称实机可用）
 
-完成标准：能确定、可复现地说明“原生 HID 回包在这个 Mac/固件上到底是否可用”。
+完成标准：能确定、可复现地说明“原生 HID 回包在这个 Mac/固件上到底是否可用”——**待用户授权运行探针**。
 
-## M2 — `mm3a-fw` 离线能力
+## M2 — `mm3a-fw` 离线能力（已完成）
 
-- [ ] `fetch`：下载/复核官方 1.2.5；已有则复用；失败不覆盖
-- [ ] `inspect`：对官方、三档修改版、未知修改版输出结构摘要与识别结果
-- [ ] `diff`：输出明文 XCOD 变化区间、变化字节数、区域变化
-- [ ] JSON 契约与退出码固定
-- [ ] 单元测试覆盖：损坏文件、大小错误、哈希错误、截断、未知 profile、干净 JSON 输出
-- [ ] 产物只写 `firmware-cache/` 或 `artifacts/`
+- [x] `fetch`：下载/复核官方 1.2.5；已有则复用；已有但无效时拒绝覆盖（除非 `--force`）；下载内容先校验再原子落盘
+- [x] `inspect`：官方、三档修改版、`v2-mini`、未知修改版输出结构摘要与识别结果（不靠文件名/整包哈希识别修改版）
+- [x] `diff`：明文 XCOD/XRES 变化区间、变化字节数、洞内/洞外字节、命中代码洞、bundle 锚点对照、区域变化
+- [x] JSON 契约（`schema_version`/`ok`/`command`；错误对象）与退出码固定
+- [x] 单元/集成测试：损坏/截断、大小错、未知 profile、哈希/完整性、JSON 干净输出、fetch 复用/拒绝/失败不落盘
+- [x] 产物只写 `firmware-cache/`、`artifacts/` 或仓库外；构建器强制检查
+- [x] 实测：`MM3A_REQUIRE_FIRMWARE=1 cargo test -p mm3a-fw`（offline_cli 16 项全过）
 
-完成标准：完全离线、只读地检查官方与修改版镜像；不需要连接设备。
+完成标准：完全离线、只读地检查官方与修改版镜像；不需要连接设备。——已达成。
 
-## M3 — `v2-mini` 最小固件设计
+## M3 — `v2-mini` 最小固件设计（已完成）
 
-- [ ] 从源码确认最小模块依赖：
-  - [ ] UAC1 Module A 13 B；
-  - [ ] 静态 no-idle（3 条路径）；
-  - [ ] 仅亮度 LED 分支；
-  - [ ] 只读 `0x26`/`0x3B` 快照/遥测。
-- [ ] 确认亮度持久化的 NVRAM 字节，不破坏原厂兼容区
-- [ ] 定义新 profile ID（例如 4，不能复用 1/2/3）
-- [ ] 在自有工作区建立 `v2-mini` profile、汇编源与 bundle
-- [ ] 上游/自有补丁器与检测逻辑加入 `v2-mini`（或明确只走自有构建路径）
-- [ ] 为 `v2-mini` 定义能力检测方式；不得依赖旧 profile 的假名
-- [ ] 写明每个新 HID 命令的帧格式、长度、错误回复、回读
-- [ ] 列出和原厂命令语义的差异表，确认没有改写 BLE F5
+- [x] 从源码确认最小模块依赖并裁剪：UAC1 Module A 13 B；静态 no-idle（3 条路径）；仅亮度 LED；只读 `0x26` 快照/遥测
+- [x] 确认亮度持久化使用既有 `v2_cfg` 字节（Page0 0xC0..0xCF，亮度在 cfg 偏移 6 / NVRAM 0xC6）；不新增 NVRAM 字段
+- [x] 定义新 profile ID `4`（manifest `nvramLayout.profileIds` + protocol 常量 + Rust 识别）
+- [x] 在自有工作区建立独立 `v2-mini.toml`、`module_mini.S`、`v2-mini.json` bundle（48 块 / 1414 B）
+- [x] 自有补丁器/检测逻辑加入 `v2-mini`（`builtin_patch_bundle`、`detect_fot_profile_from_bytes`、`FirmwareTrack::V2Mini`）
+- [x] 能力检测：`HID 0x26 page=0` 返回 `profile_id=4`；不依赖旧 profile 假名
+- [x] 写明每个新 HID 命令的帧格式、长度、错误回复、回读（`docs/V2MINI_DESIGN.md` §5）
+- [x] 列出与原厂命令语义差异表，确认未改写 BLE F5（静态锚点保持原厂字节）
 
-完成标准：形成可审阅的 `v2-mini` 设计说明与 profile，不只是复制一份 TOML。
+完成标准：形成可审阅的 `v2-mini` 设计说明与 profile，不只是复制 TOML。——已达成。
 
-## M4 — 固件构建与静态校验
+## M4 — 固件构建与静态校验（已完成）
 
-- [ ] 工具链检查（RISC-V LLVM 等）；记录版本
-- [ ] 从官方 1.2.5 + `v2-mini` 生成 `.fot`
-- [ ] 构建不修改官方缓存文件
-- [ ] 锚点、零洞、重叠、不可变区域、CRC 级联重算全部通过
-- [ ] 与已有三档的构建行为做回归对照
-- [ ] 输出构建清单：基线 SHA、产物 SHA、profile、改动统计
+- [x] 工具链检查（Homebrew LLVM 22.1.8 + lld；Python venv 含 unicorn/capstone/pyelftools）
+- [x] 从官方 1.2.5 + `v2-mini` 生成 `.fot`（857,088 B；SHA-256 `21818b14…0dc42`；48 块 / 1414 B）
+- [x] 构建不修改官方缓存文件（只读基线）
+- [x] 锚点、零洞、重叠、不可变区域、CRC 级联重算全部通过（构建器 + Rust `apply_patch_bundle` 逐字节重建一致）
+- [x] 与已有三档构建行为回归对照（v2-lite 62/1971、v2-full 96/6563、v2-debug 101/7695，均逐字节一致）
+- [x] 输出构建清单：基线 SHA、产物 SHA、profile、改动统计（`artifacts/v2-mini/v2-mini.build.json`，Git 忽略）
 
-完成标准：离线可复现地产出 `v2-mini.fot`；没有把任何固件文件加入 Git。
+完成标准：离线可复现产出 `v2-mini.fot`，未把任何固件文件加入 Git。——已达成。
 
-## M5 — 离线仿真与验证
+## M5 — 离线仿真与验证（已完成离线部分）
 
-- [ ] 能运行时执行 Unicorn 相关测试；不能运行时记录依赖缺失
-- [ ] 验证 UAC1 203 B 描述符生成路径
-- [ ] 验证三条自动休眠/关机路径不会被触发
-- [ ] 验证亮度写入与持久化只影响目标 NVRAM 字节
-- [ ] 验证 `0x26`/`0x3B` 的长度、字段、错误路径
-- [ ] 验证未启用 BLE F31、18 段 PEQ、动态休眠等非目标模块
+- [x] 能运行时执行 Unicorn 测试（`firmware/tools/mm3a_mini_unicorn_verify.py` M-01..M-07 全 PASS；`v2-lite`/`v2-full`/`v2-debug` 三档经 `mm3a-fw firmware verify --unicorn --json` 全部 exit 0 / `verified_static_and_unicorn`）
+- [x] 验证 UAC1 203 B 描述符生成路径与 17 档 EP0 音量（仿真）
+- [x] 验证三条静态禁自动休眠/关机路径（1,139 s tick 仿真、180 s 钩子/仿真、9,000 s c.nop 静态断言）
+- [x] 验证亮度写入与持久化只影响目标 RAM/NVRAM 字段（仿真；persist=0 不写 Flash、persist=1 写 0xC0 且 CRC 可解码）
+- [x] 验证 `0x26` 长度/字段/错误路径（仿真）；`0x3B` 明确**不实现**，由 `0x26 page=1` 提供遥测
+- [x] 验证未启用 BLE F31、18 段 PEQ、动态休眠等非目标模块（21 个排除锚点保持原厂字节 + 洞位检查）
+- [ ] 真实硬件上的长时行为（1,139 s/9,000 s、官方 App 等）——**未运行，需授权**
 
-完成标准：可复查的验证日志与退出码；不得把 skipped 记为 pass。
+完成标准：可复查的验证日志与退出码；未把 skipped 记为 pass。——离线部分已达成。
 
-## M6 — `mm3a-usb` 日常 CLI
+## M6 — `mm3a-usb` 日常 CLI（离线完成；实机未验证）
 
-- [ ] `info`
-- [ ] `status [--json]`
-- [ ] `watch [--json] [--interval-ms]`
-- [ ] `brightness get`
-- [ ] `brightness set <0..255> [--persist]`
-- [ ] 统一超时、退出码、错误模型
-- [ ] mock HID 单元测试
-- [ ] 只允许 `0x25` 亮度子集、`0x26` 只读、可选 `0x3B` 只读
-- [ ] 不包含 OTA、raw 写、清配对、关机、音量
+- [x] `info`
+- [x] `status [--json]`
+- [x] `watch [--json] [--interval-ms]`
+- [x] `brightness get`
+- [x] `brightness set <0..255> [--persist]`
+- [x] 统一超时、退出码、错误模型（1..6）
+- [x] mock HID 单元测试（94 项通过；含固定 64 B 帧向量、回读、超时/错包/错误 JSON）
+- [x] 只允许 `0x25` 亮度子集、`0x26` 只读；可选 `0x3B` 未实现
+- [x] 不包含 OTA、raw 写、清配对、关机、音量
+- [ ] Gate 0 通过后在实机做只读验证（**需要用户当次明确授权；未运行**）
 
-完成标准：离线 mock 全绿；Gate 0 通过后才在实机做只读验证；写入测试单独授权。
+完成标准：离线 mock 全绿；Gate 0 通过后才在实机做只读验证；写入测试单独授权。——离线部分已达成。
 
-## M7 — `mm3a-fw` 构建/验证/刷写
+## M7 — `mm3a-fw` 构建/验证/刷写（代码与 mock 完成；真机未运行）
 
-- [ ] `build`：调用离线构建器，生成并校验修改版镜像
-- [ ] `verify`：覆盖静态门禁与可用仿真
-- [ ] OTA mock 状态机测试：正常、超时、序号错、错误码、断连、终块 ACK
-- [ ] `flash --dry-run`：无提交动作，只做文件与设备预检
-- [ ] `flash`：TTY 双重确认 + 显式 `--yes`（无 TTY 必须 --yes）
-- [ ] 刷写前确认镜像、目标设备、BLE 模式、USB 断开、稳定供电
-- [ ] 终块后强制保持连接 ≥5 秒
-- [ ] 失败不盲重试、不自动修复、不自动回滚
-- [ ] 官方 1.2.5 回滚走同一路径
-- [ ] 刷写功能不进入 `mm3a-usb`
+- [x] `build`：调用离线构建器，生成并校验修改版镜像（支持已有三档 + v2-mini；逐字节复核）
+- [x] `verify`：静态门禁 + `--unicorn` 实际运行专用/上游仿真；skipped/fail 不被算作 pass
+- [x] OTA mock 状态机测试：正常 1,674 块、版本应答错、设备错误码、ACK 超时、错序、MTU 过小、初始断连、终块 ACK 与 ≥5 s 保连顺序（8 项）
+- [x] `flash --dry-run`：无提交（代码路径；真实 BLE dry-run 未实机运行）
+- [x] `flash`：显式 `--yes` + TTY 输入 `FLASH` 额外确认；无 TTY 下无 `--yes` 或缺少 ack 旗标拒绝（mock/CLI 测试退出 8）
+- [ ] 刷写前确认镜像、目标设备、BLE 模式、USB 断开、稳定供电：镜像/BLE 服务/GAIA F0 型号与版本已实现；**USB 是否拔线未自动检测**，依赖交互提示或 `--ack-usb-unplugged`；供电依赖 `--ack-stable-power`
+- [x] 终块后强制保持连接 ≥5 秒（驱动实现 + mock 顺序断言）
+- [x] 失败不盲重试、不自动修复、不自动回滚（mock 断言发送停止与真实进度）
+- [x] 官方 1.2.5 回滚走同一路径（stock 镜像通过静态验证，代码未区分回滚）
+- [x] 刷写功能不进入 `mm3a-usb`
+- [ ] 真实 BLE 扫描/连接/预检/刷写——**未运行，需要用户当次明确授权**
 
-完成标准：mock 覆盖安全状态机；真机刷写只由用户明确发起。
+完成标准：mock 覆盖安全状态机；真机刷写只由用户明确发起。——mock 部分已达成。
 
-## M8 — 兼容性与实机验证（需用户逐项授权）
+## M8 — 兼容性与实机验证（需用户逐项授权，全部未运行）
 
 - [ ] 官方 Hub 网页 USB：枚举、系统音量、PEQ/EQ、保存、其他原厂开关
 - [ ] 官方手机 App BLE：F5 8 段 PEQ 保存后重启仍保留
@@ -110,7 +111,7 @@
 - [ ] 禁自动休眠：1,139 s、9,000 s、180 s 三类路径均不触发
 - [ ] 手动关机/实体按键正常
 - [ ] 亮度 0/128/255 与 `--persist` 重启保持
-- [ ] 快照与 VU/采样率读数
+- [ ] 快照与 VU/采样率读数（含 macOS 原生 `hidapi` 回包 Gate 0）
 - [ ] 官方 App 不误触发升级或覆盖自定义固件
 - [ ] 记录设备、平台、版本、镜像 SHA、步骤、结果、原始证据路径
 
@@ -119,8 +120,8 @@
 ## 待用户决定
 
 - 官方 App 兼容性的具体版本基线；
-- 亮度 `set` 是否默认持久化（当前规格为默认临时）；
-- 是否保留 `v2-lite` 附带的 L/R、输入切换、切源软静音；
+- 亮度 `set` 是否默认持久化（当前实现/规格为默认临时，`--persist` 才写 Flash）；
+- 是否保留 `v2-lite` 附带的 L/R、输入切换、切源软静音（**当前 v2-mini 不启用**）；
 - 原生 HID 输入若不可读：改 HID 描述符还是走 BLE；
-- 是否把 `v2-mini` 作为长期自定义 profile（需要自己维护上游变更）；
+- 是否把 `v2-mini` 作为长期自定义 profile（需要维护上游变更）；
 - 新仓库是否以及采用何种许可证。
