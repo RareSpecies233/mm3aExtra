@@ -1,7 +1,7 @@
 # HANDOFF — mm3aExtra 实现状态
 
 > 更新时间：2027-01-01
-> 当前阶段：**离线实现与验证已完成；未连接、未刷写任何实体设备。**
+> 当前阶段：**离线实现与验证已完成；已按用户授权完成原厂 1.2.5 的只读 USB 检查（`info` 成功、`0x26` 探针无回包）；未刷写任何固件。**
 
 ## 1. 已交付（代码）
 
@@ -40,7 +40,13 @@
 - `mm3a-fw firmware verify artifacts/v2-mini/v2-mini.fot --unicorn --json` → `verified_static_and_unicorn`；v2-mini 专用 Unicorn 用例 **M-01..M-07 全 PASS**（详见 docs/V2MINI_DESIGN.md §7）。
 - 既有三档回归：`v2-lite` `14aa8121758f97e3…`（62 块/1971 B）、`v2-full` `77fdbb27ae05af1f…`（96/6563）、`v2-debug` `6b3116127278837a…`（101/7695），均与内嵌 bundle 逐字节一致；三档均通过 `mm3a-fw firmware verify artifacts/regression/<profile>.fot --unicorn --json`（exit 0，`verified_static_and_unicorn`），上游 Unicorn 套件实际运行通过。
 - `mm3a-fw firmware verify firmware-cache/MM3A-1.2.5.fot` → `verified_stock`；错误 profile 请求退出 5；缺失 Python 时 `--unicorn` 报 skipped 并退出 5。
-- **未运行**：任何真实 HID/BLE 访问、Gate 0 实机探针、flash dry-run/真刷、设备重启或官方 App 兼容性测试。仅构建了探针/刷写代码并完成 mock。
+- **已运行（2027-01-01，用户授权只读检查，先不刷固件）**：
+  - `mm3a-hid-probe --json --timeout-ms 1000`：hidapi 枚举到 `DevSrvsID:4294977594`（VID `0x35D8` / PID `0x012E`），写入 64 B 只读请求 `4b802600…` 后 1,011 ms 超时，`received=false`，退出码 3。
+  - 复测 `--timeout-ms 2500`：2,512 ms 超时，`received=false`，退出码 3（发送侧无错误；不是一次性偶发）。
+  - `mm3a-usb info --json`：成功枚举 MOONDROP MM3A（序列号 `20170726905926`，interface 2，vendor collection usage page `0x008C`），并通过 **HID `0x0C` 读回固件版本 `1.2.5`**（`firmware_version_queried=true`）。
+  - 结论：本机 `hidapi` 的写入与 `read_timeout` 对原厂支持的 `0x0C` 回包可用；原厂 1.2.5 本身不实现私有 `0x26`，因此其超时是预期结果，**不能据此判断 `v2-mini` 上 `0x26` 是否可达**。完整 Gate 0 需先获授权刷入 v2-mini 后复测；本次未刷写。
+  - 本地证据保存于 `artifacts/notes/gate0-2027-01-01/`（Git 忽略）。
+- **未运行**：真机亮度写入/持久化、flash dry-run/真刷、设备重启或官方 App 兼容性测试；BLE 仍从未访问。
 
 ## 3. 复现命令
 
@@ -79,7 +85,7 @@ cargo run -p mm3a-usb --bin mm3a-hid-probe -- --help   # 不要运行于真机�
 - **v2-mini NVRAM**：复用 `v2_cfg`（Page0 0xC0..0xCF），亮度字节为 cfg 偏移 6；冷启只保留 `LR_REVERSE` 标志在 RAM（不回写），空/坏 CRC 用默认亮度 255 且零写入。
 - **Flash 安全语义**：真实刷写缺 `--yes` / 非 TTY 缺 ack → 退出 8，且在 BLE 访问前返回（有测试）。`--dry-run` 仍会扫描/连接 BLE 并做文件与 GAIA F0 型号/版本预检，只是不发送 Auth/Version/Start/数据块。
 - **真实 BLE 未实机验证**：`flash` 的 `NativeBleTransport` 路径依赖 btleplug/CoreBluetooth；扫描、连接、GAIA F0 预检、FF15 写入都未在真机运行。USB 是否已拔线没有自动检测，依赖交互提示或非 TTY 的 `--ack-usb-unplugged`。供电稳定同样依赖用户确认。
-- **Gate 0 未决**：`mm3a-usb`/`mm3a-hid-probe` 的真实 `hidapi` 回包（64/63 B 形态、macOS 是否收到 `0x4B` 输入报告）仍未实测；在授权运行探针前，不能宣称 `status`/`watch` 实机可用。
+- **原厂基线只读检查结果**：`hidapi` 在同一 Mac 上收到 `0x0C` 的输入报告（固件版本 `1.2.5`），说明旧“IOKit 完全收不到输入报告”的结论至少不适用于 hidapi 的 `read_timeout` 路径；回包实际是 64 B 还是 63 B 形态未记录原始字节。`0x26 page=0` 在原厂 1.2.5 上 1,000 ms 与 2,500 ms 均无回包（原厂不支持该私有命令，且 `status`/`watch` 依赖它）。**在 v2-mini 上复测 `0x26`/page1 之前，不能宣称 `status`/`watch` 实机可用。**
 - **CLI 退出码边界**：`mm3a-usb` 对原厂不支持/不回复的私有命令按读超时退出 3（不是 5）；`Unsupported=5` 类型保留但无自动触发路径（设备没有显式 unsupported 帧）。`info` 能力字段为 `unknown`，不猜测固件版本。
 - **verify 范围**：`--unicorn` 已对 v2-mini（专用 M-01..M-07）与既有三档 v2-lite/v2-full/v2-debug（上游套件）全部实际运行通过。stock 官方镜像的 `--unicorn` 标记为 not_applicable（仅哈希/结构验证）。
 - **工具链依赖**：v2-mini 哈希基于 LLVM 22.1.8；换 LLVM 版本可能得到不同但静态合法的字节（可用 `mm3a-fw verify` 复核）。Python 构建/仿真依赖 `.venv` 或 `MM3A_PYTHON`。
@@ -87,8 +93,8 @@ cargo run -p mm3a-usb --bin mm3a-hid-probe -- --help   # 不要运行于真机�
 
 ## 5. 下一步（全部需要用户当次明确授权）
 
-1. **Gate 0**：授权后先跑 `mm3a-hid-probe`（只读 `0x26 page=0`，发送后等 1 s），记录设备路径、帧十六进制、errno/超时；若原生 `hidapi` 收不到 `4B` 回包，更新 HANDOFF 并评估修改 HID 描述符或走 BLE（方案 A/B/C，见 docs/USBCLI_SPEC.md §8），不要擅自换路径。
-2. 若 Gate 0 通过：在授权下做只读 `mm3a-usb info/status/watch` 采样，然后单独授权 `brightness set 0/128/255`（先不带 `--persist`，再做一次 `--persist` 重启保持）。
+1. **Gate 0 剩余部分（需先获授权刷入 v2-mini）**：当前原厂 1.2.5 的只读探针已完成——`0x0C` 原生回包可用，`0x26 page=0` 因原厂不支持而超时（1,000/2,500 ms，退出 3）。用户已明确“先别刷固件”；获得单独授权并刷入 v2-mini 后，复跑 `mm3a-hid-probe` 与 `mm3a-usb status`，记录 `0x26 page=0/1` 原始回包长度与内容；若仍无回包，再按 `docs/USBCLI_SPEC.md` §8 的 A/B/C 方案评估，不要擅自换路径。
+2. 若 v2-mini 上只读 `status` 可用：单独授权做 `brightness set 0/128/255`（先不带 `--persist`，再做一次 `--persist` 重启保持）。
 3. 固件：明确授权目标与镜像后，先真机验证官方 1.2.5 现状与 `flash --dry-run`；真实刷入 v2-mini 前准备官方 1.2.5 回滚包、拔 USB、稳定供电、关闭其他客户端；首次刷入后可能需要长按 2–3 秒开机。
 4. 兼容性：官方 Hub 网页 USB（UAC1 17 档音量、原厂保存、PEQ/其他开关）、官方手机 App BLE（F5 8 段保存后重启仍保留）、静态 no-idle 长时路径、亮度重启保持、手动关机/按键。
 5. 未决用户决策：官方客户端版本基线；亮度 `set` 默认临时 vs 持久（当前规格：默认临时，`--persist` 才写）；原生 HID 读不到时改描述符还是 BLE；是否长期维护 v2-mini 对上游的跟踪；新仓库许可证。
