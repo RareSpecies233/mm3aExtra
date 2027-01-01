@@ -479,7 +479,7 @@ fn format_dbfs_value(db: Option<f32>, style: Style, with_unit: bool) -> String {
     }
 }
 
-/// `watch` 全屏画面（TTY 默认，固定约 60 Hz 重绘）；调用方负责清屏/备用屏幕切换。
+/// `watch` 全屏画面（TTY 默认，固定约 20 Hz 重绘）；调用方负责清屏/备用屏幕切换。
 #[must_use]
 #[allow(clippy::too_many_lines, clippy::cast_precision_loss)]
 pub fn render_watch_screen(frame: &WatchScreen<'_>) -> String {
@@ -519,7 +519,7 @@ pub fn render_watch_screen(frame: &WatchScreen<'_>) -> String {
     let frame_hz_text = match frame.actual_frame_hz {
         Some(hz) => {
             let text = format!("刷新 {hz:.1} Hz");
-            if hz < 54.0 {
+            if hz < 18.0 {
                 style.warning(&text)
             } else {
                 text
@@ -528,7 +528,7 @@ pub fn render_watch_screen(frame: &WatchScreen<'_>) -> String {
         None => style.label("刷新 — Hz"),
     };
     lines.push(format!(
-        "{sample_hz_text}  ·  {frame_hz_text}（刷新目标 60 Hz）  ·  {}",
+        "{sample_hz_text}  ·  {frame_hz_text}（刷新目标 20 Hz）  ·  {}",
         style.label(&format!("轮询间隔 {} ms", frame.interval_ms))
     ));
     lines.push(String::new());

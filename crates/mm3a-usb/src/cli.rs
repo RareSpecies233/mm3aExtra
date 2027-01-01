@@ -106,9 +106,9 @@ pub enum Command {
         after_long_help = "示例：\n  mm3a-usb status\n  mm3a-usb status --json\n  mm3a-usb status --verbose\n\n分别读取 page=0 状态快照与 page=1 实时遥测，两者是两次独立请求，\n不是同一时刻的原子快照（--json 中 atomic=false）。\n只读操作，需要设备运行 v2-mini 或兼容固件。"
     )]
     Status,
-    /// 固定轮询 HID 0x26 page=1；TTY 默认全屏（约 60 Hz 重绘；原始条+处理电平条+峰值保持+可能削波），--line 逐行；轮询默认 50 ms（20..=1000）
+    /// 固定轮询 HID 0x26 page=1；TTY 默认全屏（约 20 Hz 重绘；原始条+处理电平条+峰值保持+可能削波），--line 逐行；轮询默认 50 ms（20..=1000）
     #[command(
-        after_long_help = "示例：\n  mm3a-usb watch                    全屏刷新（仅 TTY；按 Ctrl-C 退出）\n  mm3a-usb watch --interval-ms 20   更高采样率（50 Hz 轮询；链路不稳时可能丢样）\n  mm3a-usb watch --line             逐行输出（无清屏/无颜色）\n  mm3a-usb watch --json             输出 JSON Lines（始终逐行）\n\n全屏画面以约 60 Hz 本地重绘；page=1 遥测按 --interval-ms 轮询（默认 50 ms ≈ 20 Hz，范围 20..=1000 ms）。\n每个声道同时显示：\n  - 原始条：线性 0..65535 的原始 u16 与原生条形（保留）\n  - 电平条：主机侧推导的 dBFS 平滑值（-60..0 dBFS 刻度，上升即时、回落时间常数约 300 ms）\n  - 峰值保持（约 1.5 s 后按 20 dB/s 回落，条上 ◆ 白标）、会话峰（退出清零）\n  - 综合声道使用固件上报的平均值，换算与处理方式相同\n主音量条/前置增益条（-24..0 dB 视觉范围）/静音/固件类型来自 page=0 快照，约每秒刷新一次。\n\n“可能削波”= 设备标志或采样峰值 >= 0xFE00（约 99.2% 满刻度）；不代表真实波形削波或必然失真，\n采样间隔内的事件也可能漏检。全屏“本次可能削波次数”按采样帧累计、退出清零，不是设备终身计数。\n--line 文案同样使用“可能削波”；--json 保留 clipping 字段名（布尔语义）以兼容脚本。\n\nstdout 不是终端时自动使用逐行模式；--line 与 --json 只输出 page=1 遥测（不额外读取 page=0），\n--json 始终输出无 ANSI 的 JSON Lines。"
+        after_long_help = "示例：\n  mm3a-usb watch                    全屏刷新（仅 TTY；按 Ctrl-C 退出）\n  mm3a-usb watch --interval-ms 20   更高采样率（50 Hz 轮询；链路不稳时可能丢样）\n  mm3a-usb watch --line             逐行输出（无清屏/无颜色）\n  mm3a-usb watch --json             输出 JSON Lines（始终逐行）\n\n全屏画面以约 20 Hz 本地重绘（50 ms tick）；page=1 遥测按 --interval-ms 轮询（默认 50 ms ≈ 20 Hz，范围 20..=1000 ms）。\n每个声道同时显示：\n  - 原始条：线性 0..65535 的原始 u16 与原生条形（保留）\n  - 电平条：主机侧推导的 dBFS 平滑值（-60..0 dBFS 刻度，上升即时、回落时间常数约 300 ms）\n  - 峰值保持（约 1.5 s 后按 20 dB/s 回落，条上 ◆ 白标）、会话峰（退出清零）\n  - 综合声道使用固件上报的平均值，换算与处理方式相同\n主音量条/前置增益条（-24..0 dB 视觉范围）/静音/固件类型来自 page=0 快照，约每秒刷新一次。\n\n“可能削波”= 设备标志或采样峰值 >= 0xFE00（约 99.2% 满刻度）；不代表真实波形削波或必然失真，\n采样间隔内的事件也可能漏检。全屏“本次可能削波次数”按采样帧累计、退出清零，不是设备终身计数。\n--line 文案同样使用“可能削波”；--json 保留 clipping 字段名（布尔语义）以兼容脚本。\n\nstdout 不是终端时自动使用逐行模式；--line 与 --json 只输出 page=1 遥测（不额外读取 page=0），\n--json 始终输出无 ANSI 的 JSON Lines。"
     )]
     Watch {
         /// page=1 轮询间隔毫秒数（20..=1000；默认 50 ms ≈ 20 Hz）
@@ -157,7 +157,7 @@ impl Command {
     disable_help_subcommand = true,
     about = "MOONDROP MM3A 日常 USB HID CLI：亮度、只读状态、VU 与采样率",
     long_about = "只发送白名单命令：HID 0x0C 版本读取、0x26 page=0/1 只读、0x25 亮度读取与 Stock 最小亮度子集写入。不提供刷机、OTA、清配对、关机或音量写入。",
-    after_long_help = "常用示例：\n  mm3a-usb info                         查看设备与固件版本\n  mm3a-usb status                       中文状态快照与遥测\n  mm3a-usb watch                        全屏实时电平表（约 60 Hz 重绘；默认 50 ms 轮询）\n  mm3a-usb watch --line                 逐行输出遥测（无全屏、无颜色）\n  mm3a-usb brightness get               读取当前亮度\n  mm3a-usb brightness set 128           临时设置亮度（不写 Flash）\n  mm3a-usb brightness set 128 --persist 持久化亮度\n\n全局参数（--device、--timeout-ms、--verbose、--json）可放在命令前或命令后。\n脚本请使用 --json；人类可读输出默认中文。\n一次查看全部命令完整帮助：mm3a-usb help（或 mm3a-usb help-all / --help-all）"
+    after_long_help = "常用示例：\n  mm3a-usb info                         查看设备与固件版本\n  mm3a-usb status                       中文状态快照与遥测\n  mm3a-usb watch                        全屏实时电平表（约 20 Hz 重绘；默认 50 ms 轮询）\n  mm3a-usb watch --line                 逐行输出遥测（无全屏、无颜色）\n  mm3a-usb brightness get               读取当前亮度\n  mm3a-usb brightness set 128           临时设置亮度（不写 Flash）\n  mm3a-usb brightness set 128 --persist 持久化亮度\n\n全局参数（--device、--timeout-ms、--verbose、--json）可放在命令前或命令后。\n脚本请使用 --json；人类可读输出默认中文。\n一次查看全部命令完整帮助：mm3a-usb help（或 mm3a-usb help-all / --help-all）"
 )]
 pub struct Cli {
     #[command(flatten)]

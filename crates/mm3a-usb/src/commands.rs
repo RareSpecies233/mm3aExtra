@@ -611,7 +611,7 @@ fn sleep_until(deadline: Instant, stop: Option<&AtomicBool>) {
     }
 }
 
-/// 全屏 `watch` 专用循环：画面固定约 60 Hz（16.667 ms tick）刷新；page=1 按 `interval_ms` 轮询；
+/// 全屏 `watch` 专用循环：画面固定约 20 Hz（50 ms tick）刷新；page=1 按 `interval_ms` 轮询；
 /// page=0 快照约每 1 秒刷新一次（失败不终止轮询，下次窗口重试）。
 /// tick 与轮询均按单调时钟调度并丢弃逾期槽位，不积压；page=0/page=1 独立读取，不宣称原子合并。
 #[allow(clippy::too_many_arguments, clippy::too_many_lines)]
@@ -633,7 +633,7 @@ fn watch_loop_fullscreen(
     validate_interval_ms(interval_ms)?;
     let telemetry_frame = allowlist::status_snapshot_read(SnapshotPage::Telemetry)?;
     let snapshot_frame = allowlist::status_snapshot_read(SnapshotPage::Status)?;
-    let frame_period = Duration::from_micros(16_667);
+    let frame_period = Duration::from_millis(50);
     let poll_period = Duration::from_millis(interval_ms);
     let snapshot_period = Duration::from_millis(SNAPSHOT_REFRESH_MS);
     let start = Instant::now();
@@ -973,7 +973,7 @@ mod fullscreen_loop_tests {
         watch_loop_fullscreen(
             &mut transport_mut,
             200,
-            20, // 50 Hz HID 轮询；画面应更快（目标 60 Hz）
+            20, // 50 Hz HID 轮询；画面固定较慢（目标 20 Hz）
             Some(snapshot),
             Some(&stop),
             false,
@@ -986,7 +986,7 @@ mod fullscreen_loop_tests {
                 last_frame_hz = stats.actual_frame_hz;
                 last_sample_hz = stats.actual_sample_hz;
                 meter_saw_raw |= meters.left.raw() > 0;
-                if frames >= 30 {
+                if frames >= 20 {
                     stop_from_callback.store(true, Ordering::SeqCst);
                 }
                 Ok(())
@@ -994,16 +994,16 @@ mod fullscreen_loop_tests {
         )
         .expect("全屏 mock 循环不应失败");
         let elapsed = started.elapsed();
-        assert!(frames >= 30, "应至少渲染 30 帧，实际 {frames}");
+        assert!(frames >= 20, "应至少渲染 20 帧，实际 {frames}");
         assert!(
             elapsed < Duration::from_secs(3),
-            "30 帧耗时应远小于 3 秒，实际 {elapsed:?}"
+            "20 帧耗时应远小于 3 秒，实际 {elapsed:?}"
         );
         assert!(meter_saw_raw, "MeterBank 应收到遥测原始值");
         assert!(last_clip_count >= 1, "至少一次采样命中可能削波");
         assert!(
-            last_frame_hz.is_some_and(|hz| hz > 25.0),
-            "重绘应有实质速率（目标约 60 Hz），实际 {last_frame_hz:?}"
+            last_frame_hz.is_some_and(|hz| hz > 10.0),
+            "重绘应有实质速率（目标约 20 Hz），实际 {last_frame_hz:?}"
         );
         assert!(
             last_sample_hz.is_some_and(|hz| hz > 10.0),
