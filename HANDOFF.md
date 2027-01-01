@@ -1,13 +1,13 @@
 # HANDOFF — mm3aExtra 实现状态
 
 > 更新时间：2027-01-01
-> 当前阶段：**v2-mini 已通过 BLE FF15 刷写并由终块 ACK 确认；刷后 USB HID Gate 0 复测通过（`0x26 page=0/1` 回包，`status` 识别 `V2Mini`）。`mm3a-usb` 人类可用性优化已交付并重编 Release（SHA-256 `45c02cce…25b7`）。亮度写入/持久化与官方 App 兼容性尚未验证。**
+> 当前阶段：**v2-mini 已通过 BLE FF15 刷写并由终块 ACK 确认；刷后 USB HID Gate 0 复测通过（`0x26 page=0/1` 回包，`status` 识别 `V2Mini`）。`mm3a-usb` 人类可用性优化已交付并重编 Release（SHA-256 `e6b2a96d…2577`）。亮度写入/持久化与官方 App 兼容性尚未验证。**
 
 ## 1. 已交付（代码）
 
 - `crates/mm3a-usb` → 可执行 `mm3a-usb`（日常 USB HID CLI）与 `mm3a-hid-probe`（Gate 0 只读探针）。
   - `info`、`status [--json]`、`watch [--json] [--interval-ms] [--line]`、`brightness get [--json]`、`brightness set <0..255> [--persist] [--json]`；`help`/`help-all`/`--help-all` 一次看全帮助。
-  - 默认中文人类输出、TTY 少量颜色（非 TTY/`NO_COLOR`/`--json`/`--line` 无 ANSI）、中文 `错误：`+`提示：`；`watch` 在 TTY 默认全屏刷新（备用屏幕、隐藏光标、Ctrl-C/异常恢复终端），`--line` 或非 TTY 自动逐行，`--json` 始终 JSON Lines。
+  - 默认中文人类输出、TTY 少量颜色（非 TTY/`NO_COLOR`/`--json`/`--line` 无 ANSI）、中文 `错误：`+`提示：`；`watch` 在 TTY 默认全屏刷新（备用屏幕、隐藏光标、Ctrl-C/异常恢复终端），画面含主音量条、静音状态、削波状态与本次削波次数（主机侧按采样累计），`--line` 或非 TTY 自动逐行，`--json` 始终 JSON Lines。
   - 唯一帧白名单：`0x0C` 读、`0x26 page=0/1` 读、`0x25` 读、`0x25` 固定 Stock 亮度写。无 raw 写、OTA、清配对、关机、音量。
   - 传输抽象 + mock；真实 `hidapi` 适配保守接受 64 B（含 `0x4B`）或 63 B（缺 `0x4B` 时补回）回包，其它形态报协议错误。
 - `crates/mm3a-fw` → 可执行 `mm3a-fw`（固件生命周期工具）。
@@ -33,7 +33,7 @@
 环境：macOS arm64；rustc/cargo 1.101.0；Homebrew LLVM 22.1.8（clang/ld.lld/llvm-objcopy/llvm-objdump）；仓库 `.venv` 含 unicorn 2.1.4、capstone 5.0.7、pyelftools。
 
 - `MM3A_REQUIRE_FIRMWARE=1 cargo test --workspace` → 全部通过。关键计数：
-  - `mm3a-usb`：107 passed（95 库单测 + 12 二进制测试）；clippy 0 警告（含 2027-01-01 人类可用性优化新增测试）。
+  - `mm3a-usb`：108 passed（96 库单测 + 12 二进制测试）；clippy 0 警告（含 2027-01-01 人类可用性优化新增测试）。
   - `mm3a-fw`：offline_cli 16 passed + **ota_mock 8 passed**（1674 块全流程、版本应答错、设备错误码、ACK 超时、错序、MTU 过小、初始断连、flash 未确认退出 8）。
   - `mm3a-protocol` / `mm3a-fot` / `mm3a-transport` 原有及扩展测试全部通过。
 - `python firmware/tools/build_patch.py --validate-profiles` → 4 个 profile 通过。
@@ -45,9 +45,9 @@
   - `help`（无参数）/ `help-all` / `--help-all` 一次输出顶层与全部叶子命令帮助（6 个命令小节；由 clap 定义递归生成）；`help <路径>` 仍可查看单命令；clap 自动英文 help 子命令已禁用。
   - 人类输出改中文（`info`/`status`/`watch` 逐行/`brightness get/set`/错误 `错误：`+`提示：`）；JSON 字段、单行格式、退出码与白名单帧完全不变。
   - 颜色仅在 TTY 且未设置 `NO_COLOR`、`TERM != dumb` 时启用；非 TTY / `--json` / `--line` 均无 ANSI。
-  - `watch`：TTY 默认全屏（备用屏幕 + 隐藏光标 + VU 条 + profile/固件/采样率/序号/运行时间），Ctrl-C 或错误经 `FullscreenTerminal` 恢复终端；`--line` 强制逐行，非 TTY 自动逐行，`--json` 始终 JSON Lines。
+  - `watch`：TTY 默认全屏（备用屏幕 + 隐藏光标 + VU 条 + profile/固件/采样率/序号/运行时间 + 主音量条/静音状态 + 削波状态与本次削波次数），Ctrl-C 或错误经 `FullscreenTerminal` 恢复终端；`--line` 强制逐行，非 TTY 自动逐行，`--json` 始终 JSON Lines。全屏初始读取 page0 快照与 `0x0C`，之后约每 1 秒刷新 page0（主音量/静音），page1 按 `--interval-ms` 轮询；削波次数为本次会话中遥测报告削波的采样次数（非设备终身计数）；`--line`/`--json` 仍只读 page1。
   - 伪终端实测（只读真机）：`watch` 进入/退出备用屏幕序列完整、Ctrl-C 退出码 0、共 10 帧、含 `v2-mini` 与全部标签；`watch --line` 在 TTY 下输出 7 行样本、无 ANSI。真机只读 `info`/`status`/`brightness get` 中文显示已核对（当前设备亮度读数 0/255，未写设备）。
-  - Release：`target/release/mm3a-usb`，约 1.2 MB，arm64 Mach-O，SHA-256 `45c02cce8e71f1d0f0e9dd8082bf4b234d2c26f5f7ecf92c4d600084525025b7`；版本 `mm3a-usb 0.1.0`。
+  - Release：`target/release/mm3a-usb`，约 1.2 MB，arm64 Mach-O，SHA-256 `e6b2a96d7975efa091d07282ab238336f3dae6ef27e5040244d930d061b62577`；版本 `mm3a-usb 0.1.0`。
 - **已运行（2027-01-01，用户授权只读检查，先不刷固件）**：
   - `mm3a-hid-probe --json --timeout-ms 1000`：hidapi 枚举到 `DevSrvsID:4294977594`（VID `0x35D8` / PID `0x012E`），写入 64 B 只读请求 `4b802600…` 后 1,011 ms 超时，`received=false`，退出码 3。
   - 复测 `--timeout-ms 2500`：2,512 ms 超时，`received=false`，退出码 3（发送侧无错误；不是一次性偶发）。

@@ -106,7 +106,10 @@ pub enum Command {
         after_long_help = "示例：\n  mm3a-usb status\n  mm3a-usb status --json\n  mm3a-usb status --verbose\n\n分别读取 page=0 状态快照与 page=1 实时遥测，两者是两次独立请求，\n不是同一时刻的原子快照（--json 中 atomic=false）。\n只读操作，需要设备运行 v2-mini 或兼容固件。"
     )]
     Status,
-    /// 固定轮询 HID 0x26 page=1（VU/采样率），逐行输出；间隔 20..1000 ms
+    /// 固定轮询 HID 0x26 page=1；TTY 默认全屏（VU/主音量/静音/削波），--line 逐行；间隔 20..1000 ms
+    #[command(
+        after_long_help = "示例：\n  mm3a-usb watch                 全屏刷新（仅 TTY；按 Ctrl-C 退出）\n  mm3a-usb watch --line          逐行输出（无清屏/无颜色）\n  mm3a-usb watch --json          输出 JSON Lines（始终逐行）\n  mm3a-usb watch --interval-ms 200\n\n全屏画面显示实时遥测（VU 条、削波、采样率、BT 状态）以及主音量条、静音状态、\n本次 watch 会话的削波次数（每次遥测采样报告削波时 +1，非设备终身计数）。\n主音量/静音/固件类型来自 page=0 快照，约每秒刷新一次；VU/采样率来自 page=1，按 --interval-ms 刷新；\n两次读取不是同一时刻的原子快照。\n\nstdout 不是终端时自动使用逐行模式；--line 与 --json 只输出 page=1 遥测（不额外读取 page=0），\n--json 始终输出无 ANSI 的 JSON Lines。"
+    )]
     Watch {
         /// 轮询间隔毫秒数（20..=1000）
         #[arg(

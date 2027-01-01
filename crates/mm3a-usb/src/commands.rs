@@ -529,20 +529,22 @@ impl Drop for FullscreenTerminal<'_> {
     }
 }
 
-/// 全屏模式抬头信息（只读、尽力而为）：profile 来自 page=0 快照，固件版本来自 `0x0C`。
+const SNAPSHOT_REFRESH_MS: u64 = 1_000;
+
+/// 全屏模式抬头信息（只读、尽力而为）：初始 page=0 快照与 `0x0C` 固件版本。
 fn read_watch_header(
     transport: &mut dyn HidTransport,
     timeout_ms: u64,
     verbose: bool,
     err: &mut dyn Write,
-) -> (Option<String>, Option<String>) {
-    let mut profile = None;
+) -> (Option<DeviceSnapshot>, Option<String>) {
+    let mut snapshot = None;
     let mut firmware_version = None;
     if let Ok(frame) = allowlist::status_snapshot_read(SnapshotPage::Status)
         && let Ok(response) = request_read(transport, &frame, timeout_ms, verbose, err)
-        && let Ok(snapshot) = codec::decode_status_snapshot(&response, "")
+        && let Ok(decoded) = codec::decode_status_snapshot(&response, "")
     {
-        profile = Some(human::track_label(snapshot.track).to_owned());
+        snapshot = Some(decoded);
     }
     if let Ok(frame) = allowlist::firmware_version_read()
         && let Ok(response) = request_read(transport, &frame, timeout_ms, verbose, err)
@@ -550,7 +552,63 @@ fn read_watch_header(
     {
         firmware_version = Some(version);
     }
-    (profile, firmware_version)
+    (snapshot, firmware_version)
+}
+
+/// 全屏 `watch` 专用循环：page=1 按 `interval_ms` 轮询；page=0 快照约每 1 秒刷新一次
+/// （用于主音量条、静音状态与抬头 profile）。page=0 读取失败不会终止 page=1 轮询，
+/// 下次刷新窗口仍会重试；两者是独立读取，不做原子性合并声明。
+#[allow(clippy::too_many_arguments)]
+fn watch_loop_fullscreen(
+    transport: &mut dyn HidTransport,
+    timeout_ms: u64,
+    interval_ms: u64,
+    initial_snapshot: Option<DeviceSnapshot>,
+    stop: Option<&AtomicBool>,
+    verbose: bool,
+    err: &mut dyn Write,
+    mut on_frame: impl FnMut(WatchSample, Option<&DeviceSnapshot>) -> Result<(), CliError>,
+) -> Result<(), CliError> {
+    validate_interval_ms(interval_ms)?;
+    let telemetry_frame = allowlist::status_snapshot_read(SnapshotPage::Telemetry)?;
+    let snapshot_frame = allowlist::status_snapshot_read(SnapshotPage::Status)?;
+    let start = Instant::now();
+    let mut seq = 0_u64;
+    let mut snapshot = initial_snapshot;
+    let mut last_snapshot_at = snapshot.as_ref().map(|_| Instant::now());
+    loop {
+        if stop.is_some_and(|flag| flag.load(Ordering::SeqCst)) {
+            break;
+        }
+        if seq > 0 {
+            sleep_interruptible(interval_ms, stop);
+            if stop.is_some_and(|flag| flag.load(Ordering::SeqCst)) {
+                break;
+            }
+        }
+        let refresh_snapshot = last_snapshot_at
+            .is_none_or(|at| at.elapsed() >= Duration::from_millis(SNAPSHOT_REFRESH_MS));
+        if refresh_snapshot {
+            if let Ok(response) = request_read(transport, &snapshot_frame, timeout_ms, verbose, err)
+                && let Ok(decoded) = codec::decode_status_snapshot(&response, "")
+            {
+                snapshot = Some(decoded);
+            }
+            last_snapshot_at = Some(Instant::now());
+        }
+        let response = request_read(transport, &telemetry_frame, timeout_ms, verbose, err)?;
+        let telemetry = codec::decode_telemetry(&response)?;
+        if stop.is_some_and(|flag| flag.load(Ordering::SeqCst)) {
+            break;
+        }
+        seq += 1;
+        let elapsed_ms = u64::try_from(start.elapsed().as_millis()).unwrap_or(u64::MAX);
+        on_frame(
+            WatchSample::new(seq, elapsed_ms, telemetry),
+            snapshot.as_ref(),
+        )?;
+    }
+    Ok(())
 }
 
 fn run_watch(
@@ -591,29 +649,34 @@ fn run_watch(
     };
 
     if let Some(flag) = interrupted {
-        let (profile, firmware_version) =
+        let (initial_snapshot, firmware_version) =
             read_watch_header(transport.as_mut(), timeout_ms, verbose, &mut *runtime.err);
         let out = &mut *runtime.out;
         let err = &mut *runtime.err;
         let mut terminal = FullscreenTerminal::enter(out)?;
         let width = human::terminal_width();
-        let result = watch_loop_inner(
+        let mut clipping_count = 0_u64;
+        let result = watch_loop_fullscreen(
             transport.as_mut(),
             timeout_ms,
             interval_ms,
-            None,
+            initial_snapshot,
             Some(&flag),
             verbose,
             err,
-            |sample| {
-                let screen = human::render_watch_screen(
-                    profile.as_deref(),
-                    firmware_version.as_deref(),
-                    &sample,
+            |sample, snapshot| {
+                if sample.telemetry.clipping {
+                    clipping_count = clipping_count.saturating_add(1);
+                }
+                let screen = human::render_watch_screen(&human::WatchScreen {
+                    firmware_version: firmware_version.as_deref(),
+                    snapshot,
+                    sample: &sample,
+                    clipping_count,
                     interval_ms,
                     width,
                     style,
-                );
+                });
                 terminal
                     .out
                     .write_all(CLEAR_HOME.as_bytes())

@@ -305,21 +305,44 @@ pub fn telemetry_summary(telemetry: &TelemetryOutput) -> String {
 
 /// `watch` 全屏画面（TTY 默认）；调用方负责清屏/备用屏幕切换。
 #[must_use]
-pub fn render_watch_screen(
-    profile: Option<&str>,
-    firmware_version: Option<&str>,
-    sample: &WatchSample,
-    interval_ms: u64,
-    width: usize,
-    style: Style,
-) -> String {
-    let width = width.clamp(40, 120);
+pub fn master_volume_bar(volume: u8, width: usize) -> String {
+    if width == 0 {
+        return String::new();
+    }
+    let filled = (usize::from(volume.min(16)) * width) / 16;
+    format!(
+        "{}{}",
+        "█".repeat(filled.min(width)),
+        "░".repeat(width.saturating_sub(filled))
+    )
+}
+
+/// 全屏 `watch` 一帧所需的全部信息。
+pub struct WatchScreen<'a> {
+    pub firmware_version: Option<&'a str>,
+    pub snapshot: Option<&'a DeviceSnapshot>,
+    pub sample: &'a WatchSample,
+    /// 本次 watch 会话中遥测报告削波的采样次数（主机侧累计，非设备终身计数）。
+    pub clipping_count: u64,
+    pub interval_ms: u64,
+    pub width: usize,
+    pub style: Style,
+}
+
+/// `watch` 全屏画面（TTY 默认）；调用方负责清屏/备用屏幕切换。
+#[must_use]
+pub fn render_watch_screen(frame: &WatchScreen<'_>) -> String {
+    let width = frame.width.clamp(40, 120);
     let bar_width = width.saturating_sub(30).clamp(12, 48);
-    let telemetry = &sample.telemetry;
+    let telemetry = &frame.sample.telemetry;
+    let style = frame.style;
     let mut lines = Vec::new();
-    let profile_text = profile.unwrap_or("未知固件");
-    let firmware_text =
-        firmware_version.map_or_else(String::new, |version| format!("  ·  固件 {version}"));
+    let profile_text = frame
+        .snapshot
+        .map_or("未知固件", |snapshot| track_label(snapshot.track));
+    let firmware_text = frame
+        .firmware_version
+        .map_or_else(String::new, |version| format!("  ·  固件 {version}"));
     lines.push(style.title(&format!("MOONDROP MM3A  ·  {profile_text}{firmware_text}")));
     lines.push(format!(
         "{}  ·  刷新间隔 {} ms  ·  序号 {}  ·  已运行 {:.1} 秒",
@@ -327,9 +350,29 @@ pub fn render_watch_screen(
             "采样率：{}",
             format_sample_rate(telemetry.sample_rate_hz, Some(telemetry.sample_rate_raw))
         )),
-        interval_ms,
-        sample.seq,
-        f64::from(u32::try_from(sample.elapsed_ms).unwrap_or(u32::MAX)) / 1_000.0
+        frame.interval_ms,
+        frame.sample.seq,
+        f64::from(u32::try_from(frame.sample.elapsed_ms).unwrap_or(u32::MAX)) / 1_000.0
+    ));
+    lines.push(String::new());
+    let (volume_bar, volume_text, muted_text) = match frame.snapshot {
+        Some(snapshot) => {
+            let bar = master_volume_bar(snapshot.master_volume, 16);
+            let bar = if style.color { style.info(&bar) } else { bar };
+            (
+                bar,
+                format!("{}/16", snapshot.master_volume),
+                if snapshot.muted {
+                    style.bad("是")
+                } else {
+                    style.good("否")
+                },
+            )
+        }
+        None => ("░".repeat(16), "—".to_owned(), "—".to_owned()),
+    };
+    lines.push(format!(
+        "主音量  {volume_bar}  {volume_text:<5}  ·  静音：{muted_text}"
     ));
     lines.push(String::new());
     for (label, value) in [
@@ -349,8 +392,9 @@ pub fn render_watch_screen(
     }
     lines.push(String::new());
     lines.push(format!(
-        "削波：{}  ·  BT 状态：{}",
+        "削波：{}  ·  本次次数：{}  ·  BT 状态：{}",
         clipping_text(telemetry, style),
+        frame.clipping_count,
         telemetry
             .bt_state
             .map_or_else(|| "—".to_owned(), |state| state.to_string())

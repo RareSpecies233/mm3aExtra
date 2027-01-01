@@ -1995,25 +1995,30 @@ mod human_ui_tests {
         let telemetry = codec::decode_telemetry(&telemetry_frame(0x1234, 0x00FF, 0x00A0, 10, 0))
             .expect("测试遥测帧必须可解码");
         let sample = WatchSample::new(3, 1_500, telemetry);
-        let screen = human::render_watch_screen(
-            Some("v2-mini"),
-            Some("1.2.5"),
-            &sample,
-            100,
-            80,
-            human::Style::plain(),
-        );
+        let snapshot =
+            codec::decode_status_snapshot(&snapshot_frame(), "").expect("测试快照帧必须可解码");
+        let screen = human::render_watch_screen(&human::WatchScreen {
+            firmware_version: Some("1.2.5"),
+            snapshot: Some(&snapshot),
+            sample: &sample,
+            clipping_count: 2,
+            interval_ms: 100,
+            width: 80,
+            style: human::Style::plain(),
+        });
         for needle in [
-            "MOONDROP MM3A  ·  v2-mini  ·  固件 1.2.5",
+            "MOONDROP MM3A  ·  v2-full  ·  固件 1.2.5",
             "采样率：96 kHz（原始码 10）",
             "刷新间隔 100 ms",
             "序号 3",
             "已运行 1.5 秒",
+            "主音量  ████████████░░░░  12/16  ·  静音：否",
             "左声道",
             "右声道",
             "综合",
             "4660 / 65535",
             "削波：否",
+            "本次次数：2",
             "按 Ctrl-C 退出",
             "█",
             "░",
@@ -2025,14 +2030,15 @@ mod human_ui_tests {
         }
         assert!(!screen.contains('\x1b'));
 
-        let colored = human::render_watch_screen(
-            Some("v2-mini"),
-            None,
-            &sample,
-            50,
-            80,
-            human::Style::new(true),
-        );
+        let colored = human::render_watch_screen(&human::WatchScreen {
+            firmware_version: None,
+            snapshot: Some(&snapshot),
+            sample: &sample,
+            clipping_count: 0,
+            interval_ms: 50,
+            width: 80,
+            style: human::Style::new(true),
+        });
         assert!(colored.contains("\x1b["));
         assert!(colored.contains("\x1b[0m"));
         assert!(colored.contains("未知固件") || !colored.contains("固件 1.2.5"));
@@ -2042,9 +2048,44 @@ mod human_ui_tests {
                 .expect("削波遥测帧必须可解码");
         assert!(clipped_telemetry.clipping);
         let clipped = WatchSample::new(1, 0, clipped_telemetry);
-        let screen_clipped =
-            human::render_watch_screen(None, None, &clipped, 100, 80, human::Style::new(true));
+        let screen_clipped = human::render_watch_screen(&human::WatchScreen {
+            firmware_version: None,
+            snapshot: None,
+            sample: &clipped,
+            clipping_count: 5,
+            interval_ms: 100,
+            width: 80,
+            style: human::Style::new(true),
+        });
         assert!(screen_clipped.contains("削波：\x1b[1;31m是\x1b[0m"));
+        assert!(screen_clipped.contains("本次次数：5"));
+        assert!(screen_clipped.contains("主音量  ░░░░░░░░░░░░░░░░  —"));
+        assert!(screen_clipped.contains("静音：—"));
+
+        let mut muted_raw = snapshot_frame();
+        muted_raw[4 + 5] = 1; // payload p[5] = muted
+        let muted_snapshot =
+            codec::decode_status_snapshot(&muted_raw, "").expect("静音测试快照必须可解码");
+        assert!(muted_snapshot.muted);
+        let muted_screen = human::render_watch_screen(&human::WatchScreen {
+            firmware_version: Some("1.2.5"),
+            snapshot: Some(&muted_snapshot),
+            sample: &sample,
+            clipping_count: 0,
+            interval_ms: 100,
+            width: 80,
+            style: human::Style::new(true),
+        });
+        assert!(muted_screen.contains("静音：\x1b[1;31m是\x1b[0m"));
+    }
+
+    #[test]
+    fn master_volume_bar_has_17_levels() {
+        assert_eq!(human::master_volume_bar(0, 16), "░".repeat(16));
+        assert_eq!(human::master_volume_bar(16, 16), "█".repeat(16));
+        assert_eq!(human::master_volume_bar(3, 16), "███░░░░░░░░░░░░░");
+        assert_eq!(human::master_volume_bar(200, 16), "█".repeat(16));
+        assert_eq!(human::master_volume_bar(5, 0), "");
     }
 
     #[test]
