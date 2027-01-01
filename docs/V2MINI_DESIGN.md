@@ -1,6 +1,6 @@
 # v2-mini 最小自定义固件设计
 
-> 状态（2027-01-01）：**离线已构建并通过静态门禁 + 专用 Unicorn 仿真**；**未在真实设备上刷写或验证**。
+> 状态（2027-01-01）：离线构建 + 静态门禁 + 专用 Unicorn 仿真通过；**已通过 BLE FF15 实机刷写并完成刷后 USB 只读 Gate 0**（`0x26 page=0/1` 回包、`status` 识别 `V2Mini`）。亮度写入/持久化、官方 App 兼容性与长时禁休眠尚未验证。
 > 产物在本地 `artifacts/v2-mini/v2-mini.fot`（Git 忽略），不得提交。
 
 ## 1. 身份与来源
@@ -180,7 +180,8 @@
 
 ## 8. 未验证 / 风险
 
-- **未在真机刷写、未上真机启动**：UAC1 实际枚举、亮度可见变化与重启保持、0x25/0x26 在 macOS `hidapi` 下回包（Gate 0）、官方 Hub 网页与手机 App 兼容性都未验证。
+- **已真机验证（2027-01-01）**：BLE FF15 刷写完成（终块 `90 8B FF`、保连 5 s、exit 0）；刷后 USB HID 枚举正常；`mm3a-hid-probe` 的 `0x26 page=0` 回包合法（4 ms，64 B，`profile_id=4`）；`mm3a-usb status` 解码 page0/page1，`track=V2Mini`、`auto_sleep_enabled=false`、亮度 255、采样率 96 kHz、VU 读数可用；`brightness get` 返回 255。受控只读序列 `info → probe → status → brightness get` 每一步后 USB 节点数保持 3，未观察到探针导致切蓝牙/断开。
+- **仍未真机验证**：UAC1 实际枚举与 17 档系统原生音量/静音、亮度 SET 可见变化与 `--persist` 重启保持、`watch` 单独长跑、官方 Hub 网页与官方手机 App（BLE F5 保存）兼容性、1,139 s/9,000 s/180 s 长时禁休眠、手动关机/实体按键。
 - 硬件状态下的 `stock_led_update`/`stock_led_rgb_commit` 时序与真实 WS2812B 行为仅由仿真桩覆盖。
 - 静态 no-idle 的 180 s 路径只做了钩子字节/`a4=-1` 仿真；1,139 s/9,000 s 依赖原厂分支映射，长时真机验证未做。
 - 快照 `bt_state` 取自原厂 `stock_bt_conn_state`；不同固件状态下的语义未真机核对。

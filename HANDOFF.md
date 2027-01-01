@@ -1,7 +1,7 @@
 # HANDOFF — mm3aExtra 实现状态
 
 > 更新时间：2027-01-01
-> 当前阶段：**v2-mini 已通过 BLE FF15 刷写并由终块 ACK 确认（2027-01-01 18:19:56–18:23:08）；尚未做刷后开机/USB 复测。**
+> 当前阶段：**v2-mini 已通过 BLE FF15 刷写并由终块 ACK 确认；刷后 USB HID Gate 0 复测通过（`0x26 page=0/1` 回包，`status` 识别 `V2Mini`）。亮度写入/持久化与官方 App 兼容性尚未验证。**
 
 ## 1. 已交付（代码）
 
@@ -57,7 +57,15 @@
   - 命令：`mm3a-fw firmware flash --image artifacts/v2-mini/v2-mini.fot --yes --ack-usb-unplugged --ack-stable-power --json`（非交互终端，双 ack 旗标由用户确认后提供）。
   - 结果：exit 0，stderr 为空；`mode=executed`；`blocks_sent=1674/1674`；`fragments_written=5022`；`writes_total=5025`（Auth+Version+Start+数据分片）；`notifications_read=1676`；终块 ACK `908BFF`；`min_hold_ms=5000`；`still_connected_after_hold=true`；`final_state=HoldingPostCommit {…}`。
   - 会话耗时约 3 分 12 秒（18:19:56–18:23:08 +0800）；保连期内无写入，保连完成后由工具断开。无重试、无自动回滚。证据在 `artifacts/notes/flash-executed-2027-01-01/`（Git 忽略）。
-- **未运行（刷后）**：设备开机确认、USB 重新连接后的 `mm3a-hid-probe`/`mm3a-usb status`（`0x26`/Gate 0）复测、亮度写入/持久化、设备重启与官方 App 兼容性测试。
+- **已运行（2027-01-01 18:32 起，刷后只读复测，用户确认 USB 已连接）**：
+  - 18:27 第一次复测时 `ioreg -p IOUSB` 显示 USB 总线上没有 MM3A（0 个匹配节点），`hidapi`/`mm3a-usb` 均 `not_found`；用户随后确认设备实际可用并接入 USB。18:32 起 `ioreg` 显示 `MOONDROP MM3A` 节点（3 个匹配条目）；**该缺失发生在打开任何 HID 设备之前，本次对照未复现“探针导致切蓝牙断开”**。
+  - 受控只读序列：`info` → 复查 USB → `mm3a-hid-probe` → 复查 USB → `status` → 复查 USB → `brightness get`。每一步之后 `ioreg` 的 MOONDROP 节点数都保持 3，没有观察到模式切换或断开。
+  - `mm3a-usb info --json` → exit 0；路径 `DevSrvsID:4294978224`，vendor collection usage page `0x008C` 存在；HID `0x0C` 读回版本字符串仍为 `1.2.5`（v2-mini 未修改版本号，不能据此判断 profile）。
+  - `mm3a-hid-probe --json --timeout-ms 1000` → **exit 0，`received=true`、`valid_response=true`、`elapsed_ms=4`、`response_len=64`**；响应开头 `4b8026182004…`（`LEN=24`，payload `p[0]=0x20`、`p[1]=0x04` → `profile_id=4`）。
+  - `mm3a-usb status --json` → exit 0，`atomic=false`；`snapshot.track=V2Mini`、`source=Usb`、`master_volume=3`、`muted=false`、`eq_preset=CustomPeq`、`lr_reverse=false`、`sleep.auto_sleep_enabled=false, timeout_sec=0`、`led: mode=stock, brightness=255, rgb=[10,10,10]`、`sample_rate_hz=96000`、`ldac_hires=true`、`prompt_tone_muted=true`、`awake=true`；`telemetry: left=1, right=1, average=0, sample_rate_hz=96000, sample_rate_raw=10, bt_state=0, clipping=false`（`max_peq_bands`/`ext_cap_bits` 未上报，符合 v2-mini 无 18 段能力）。
+  - `mm3a-usb brightness get --json` → exit 0，`brightness=255, mode=stock, rgb=[10,10,10]`。
+  - **未发送任何写帧**：未调用 `brightness set`、未 `--persist`、未重启、未再次刷写。证据在 `artifacts/notes/postflash-2027-01-01-run2/`（以及初次 not_found 的 `postflash-2027-01-01/`，Git 忽略）。
+- **未运行（刷后）**：亮度 SET/`--persist`/重启保持、`watch` 单独运行、设备重启、官方 Hub 网页/手机 App 兼容性、长时禁休眠与手动关机验证。
 
 ## 3. 复现命令
 
@@ -95,8 +103,8 @@ cargo run -p mm3a-usb --bin mm3a-hid-probe -- --help   # 不要运行于真机�
 - **v2-mini 遥测**：实现 `0x26 page=0/1`；不实现 `0x3B`。`max_peq_bands=0`、`ext_cap_bits=0`。非法页/未知/不支持命令无回复（表现为超时），不伪造错误码。
 - **v2-mini NVRAM**：复用 `v2_cfg`（Page0 0xC0..0xCF），亮度字节为 cfg 偏移 6；冷启只保留 `LR_REVERSE` 标志在 RAM（不回写），空/坏 CRC 用默认亮度 255 且零写入。
 - **Flash 安全语义**：真实刷写缺 `--yes` / 非 TTY 缺 ack → 退出 8，且在 BLE 访问前返回（有测试）。`--dry-run` 仍会扫描/连接 BLE 并做文件与 GAIA F0 型号/版本预检，只是不发送 Auth/Version/Start/数据块。
-- **真实 BLE 刷写已执行并收到终块 ACK**：dry-run 已验证扫描/GATT/GAIA F0；随后真实会话完成 1,674 块、收到 `90 8B FF` 并完成 ≥5 秒保连（详见 §2）。**刷后设备是否能正常开机、`v2-mini` 运行状态、`0x26` 回包与官方 App 兼容性尚未验证**；刷写过程的成功仅来自设备 ACK 与工具报告。USB 是否已拔线没有自动检测，依赖交互提示或非 TTY 的 `--ack-usb-unplugged`；供电稳定依赖用户确认。
-- **原厂基线只读检查结果**：`hidapi` 在同一 Mac 上收到 `0x0C` 的输入报告（固件版本 `1.2.5`），说明旧“IOKit 完全收不到输入报告”的结论至少不适用于 hidapi 的 `read_timeout` 路径；回包实际是 64 B 还是 63 B 形态未记录原始字节。`0x26 page=0` 在原厂 1.2.5 上 1,000 ms 与 2,500 ms 均无回包（原厂不支持该私有命令，且 `status`/`watch` 依赖它）。**在 v2-mini 上复测 `0x26`/page1 之前，不能宣称 `status`/`watch` 实机可用。**
+- **真实 BLE 刷写与刷后只读验证已完成**：dry-run、刷写（终块 ACK、≥5 秒保连）、刷后 USB 枚举、`v2-mini` 运行识别（`track=V2Mini` 与 `0x26` 的 `profile_id=4`）以及 `brightness get` 均已实测。**未实测**：亮度 SET 与 `--persist`、重启后亮度保持、官方 Hub 网页/手机 App 兼容性、长时禁休眠、`watch` 单独运行；刷写过程成功依据设备 ACK 与工具报告。
+- **Gate 0 已在 `v2-mini` 上通过**：`0x26 page=0` 回包合法（4 ms，64 B，`profile_id=4`），`status` 的 page0/page1 均可解码（`V2Mini`）。原厂 1.2.5 上仅 `0x0C` 可用、`0x26` 因不支持超时（1,000/2,500 ms）。`info` 的 `firmware_version` 仍显示 `1.2.5`（未改版本号）；识别 `v2-mini` 应看快照 `profile_id=4`/`track=V2Mini`。受控对照中未观察到探针切蓝牙/断开 USB；打开 HID 或模式切换的确切触发条件尚需进一步确认，USB 输入模式下目前稳定可用。
 - **CLI 退出码边界**：`mm3a-usb` 对原厂不支持/不回复的私有命令按读超时退出 3（不是 5）；`Unsupported=5` 类型保留但无自动触发路径（设备没有显式 unsupported 帧）。`info` 能力字段为 `unknown`，不猜测固件版本。
 - **verify 范围**：`--unicorn` 已对 v2-mini（专用 M-01..M-07）与既有三档 v2-lite/v2-full/v2-debug（上游套件）全部实际运行通过。stock 官方镜像的 `--unicorn` 标记为 not_applicable（仅哈希/结构验证）。
 - **工具链依赖**：v2-mini 哈希基于 LLVM 22.1.8；换 LLVM 版本可能得到不同但静态合法的字节（可用 `mm3a-fw verify` 复核）。Python 构建/仿真依赖 `.venv` 或 `MM3A_PYTHON`。
@@ -104,11 +112,11 @@ cargo run -p mm3a-usb --bin mm3a-hid-probe -- --help   # 不要运行于真机�
 
 ## 5. 下一步（全部需要用户当次明确授权）
 
-1. **刷后 Gate 0 复测（待用户让设备开机并接回 USB）**：v2-mini 已于 18:23:08 收到终块 ACK；若设备蓝灯待机，按说明长按旋钮 2–3 秒开机，然后接回 USB。经用户确认后先运行 `mm3a-hid-probe`（`0x26 page=0`）与 `mm3a-usb status`，记录 `0x26 page=0/1` 原始回包长度、`profile_id=4` 与字段。此前原厂 1.2.5 上 `0x0C` 原生回包可用、`0x26 page=0` 因不支持而超时（1,000/2,500 ms，退出 3）。若 v2-mini 上仍无回包，再按 `docs/USBCLI_SPEC.md` §8 的 A/B/C 方案评估，不要擅自换路径。
-2. 若 v2-mini 上只读 `status` 可用：单独授权做 `brightness set 0/128/255`（先不带 `--persist`，再做一次 `--persist` 重启保持）。
-3. 固件：`v2-mini` 真实刷写已于 2027-01-01 18:23:08 完成并收到终块 ACK（保连 5,000 ms）；尚无刷后设备行为证据。若首次从原厂刷入后蓝灯待机，长按旋钮 2–3 秒开机；随后插 USB 做只读复测。之后才讨论官方 Hub 网页/手机 App 兼容性及亮度写入验证（均需逐项授权）。若设备无法启动或无法广播 BLE，只能如实报告，不存在已验证救砖路径。
-4. 兼容性：官方 Hub 网页 USB（UAC1 17 档音量、原厂保存、PEQ/其他开关）、官方手机 App BLE（F5 8 段保存后重启仍保留）、静态 no-idle 长时路径、亮度重启保持、手动关机/按键。
-5. 未决用户决策：官方客户端版本基线；亮度 `set` 默认临时 vs 持久（当前规格：默认临时，`--persist` 才写）；原生 HID 读不到时改描述符还是 BLE；是否长期维护 v2-mini 对上游的跟踪；新仓库许可证。
+1. **（已完成）刷后 Gate 0 只读复测**：`mm3a-hid-probe` 收到合法 `0x26 page=0` 回包（4 ms，64 B，`profile_id=4`）；`mm3a-usb status` 成功解码 page0/page1 并识别 `V2Mini`；`brightness get` 只读成功（255）。
+2. **待单独授权：亮度写入与持久化**——先 `brightness set 128 --json`（不带 `--persist`，验证即时生效与 0x25 SET 回读）；再选择 0/255 与一次 `--persist`，重启确认亮度保持。当前尚无任何写帧。
+3. **待授权：官方 Hub 网页 USB 兼容性**（枚举、UAC1 17 档系统音量/静音、原厂 PEQ/EQ 保存、其他原厂开关）与 **官方手机 App BLE 兼容性**（`F5 0x0A06` 8 段 PEQ 保存后重启仍保留、App 不误触发升级/覆盖自定义固件）；需要用户提供客户端版本基线。
+4. **待授权/长时验证**：静态禁自动休眠的 1,139 s、9,000 s、180 s 路径真实等待测试；手动关机/实体按键；`watch` 实机长跑与 20–1000 ms 间隔；官方 App 同时打开时的行为。
+5. 未决用户决策：官方客户端版本基线；亮度 `set` 默认临时 vs 持久（当前规格/实现：默认临时，`--persist` 才写）；打开 HID/输入源与 USB 枚举稳定性的精确关系（如遇到切蓝牙）；是否长期维护 v2-mini 对上游的跟踪；新仓库许可证。
 
 ## 6. 关键参考
 
