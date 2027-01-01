@@ -2060,7 +2060,7 @@ mod human_ui_tests {
             "-1.00 dB",
             "左声道  原始   4660 / 65535  ·  1s低1%  4100  ·  1s高1%  4500  ·  会话峰 65000",
             "右声道  原始    255 / 65535  ·  1s低1%     —  ·  1s高1%     —  ·  会话峰   255",
-            "        电平  -23.0 dBFS  平滑 -23.0  峰值保持 -23.0  会话峰 -23.0",
+            "左声道  电平  -23.0 dBFS  平滑 -23.0  峰值保持 -23.0  会话峰 -23.0",
             "电平",
             "平均",
             "平滑",
@@ -2108,6 +2108,27 @@ mod human_ui_tests {
             .find(|line| line.contains("电平") && line.contains("平滑"))
             .expect("左声道电平数值行");
         assert!(!left_level_line.contains(['█', '░', '◆']));
+        // 分区排版：三路原始（数值+条）全部在前，之后才是三路电平/平均。
+        let line_index = |prefix: &str| {
+            screen
+                .lines()
+                .position(|line| line.starts_with(prefix))
+                .unwrap_or_else(|| panic!("缺少以 `{prefix}` 开头的行：\n{screen}"))
+        };
+        let raw_left = line_index("左声道  原始");
+        let raw_right = line_index("右声道  原始");
+        let raw_avg = line_index("综合    原始");
+        let proc_left = line_index("左声道  电平");
+        let proc_right = line_index("右声道  电平");
+        let proc_avg = line_index("综合    平均");
+        assert!(
+            raw_left < raw_right && raw_right < raw_avg && raw_avg < proc_left,
+            "原始区必须在处理区之前：{raw_left},{raw_right},{raw_avg},{proc_left}"
+        );
+        assert!(
+            proc_left < proc_right && proc_right < proc_avg,
+            "处理区顺序应为左/右/综合：{proc_left},{proc_right},{proc_avg}"
+        );
         // 电平行可见宽度固定：用不同数值再次渲染，行宽与字段布局不抖动。
         let mut low_telemetry = telemetry.clone();
         low_telemetry.left = 100;

@@ -554,22 +554,13 @@ pub fn render_watch_screen(frame: &WatchScreen<'_>) -> String {
         "主音量  {volume_bar}  {volume_text}  ·  静音：{muted_text}  ·  前置增益  {pre_gain_text}"
     ));
     lines.push(String::new());
-    let channels = [
-        ("左声道", &frame.meters.left, &frame.raw_stats.left, "电平"),
-        (
-            "右声道",
-            &frame.meters.right,
-            &frame.raw_stats.right,
-            "电平",
-        ),
-        (
-            "综合  ",
-            &frame.meters.average,
-            &frame.raw_stats.average,
-            "平均",
-        ),
+    // 原始区：三路原始数值与满宽原始条放在一起。
+    let raw_channels = [
+        ("左声道", &frame.meters.left, &frame.raw_stats.left),
+        ("右声道", &frame.meters.right, &frame.raw_stats.right),
+        ("综合  ", &frame.meters.average, &frame.raw_stats.average),
     ];
-    for (label, channel, raw_view, processed_label) in channels {
+    for (label, channel, raw_view) in raw_channels {
         let raw = channel.raw();
         let raw_value = channel.instantaneous_dbfs().map_or_else(
             || style.label(&format!("{raw:>5}")),
@@ -582,12 +573,21 @@ pub fn render_watch_screen(frame: &WatchScreen<'_>) -> String {
             format_optional_raw(raw_view.session_peak)
         ));
         lines.push(raw_vu_bar(raw, bar_width, style));
+    }
+    lines.push(String::new());
+    // 处理区：三路电平/平均数值与满宽 dBFS 条放在一起，不再与原始区交替。
+    let processed_channels = [
+        ("左声道", &frame.meters.left, "电平"),
+        ("右声道", &frame.meters.right, "电平"),
+        ("综合  ", &frame.meters.average, "平均"),
+    ];
+    for (label, channel, processed_label) in processed_channels {
         let instant = styled_dbfs(channel.instantaneous_dbfs(), style);
         let smooth = styled_dbfs(channel.smooth_display_dbfs(), style);
         let hold = styled_dbfs(channel.hold_dbfs(), style);
         let peak = styled_dbfs(channel.session_peak_dbfs(), style);
         lines.push(format!(
-            "        {processed_label}  {instant} dBFS  平滑 {smooth}  峰值保持 {hold}  会话峰 {peak}"
+            "{label}  {processed_label}  {instant} dBFS  平滑 {smooth}  峰值保持 {hold}  会话峰 {peak}"
         ));
         lines.push(dbfs_meter_bar(
             channel.smooth_db(),
