@@ -1,13 +1,13 @@
 # HANDOFF — mm3aExtra 实现状态
 
 > 更新时间：2027-01-01
-> 当前阶段：**v2-mini 已通过 BLE FF15 刷写并由终块 ACK 确认；刷后 USB HID Gate 0 复测通过（`0x26 page=0/1` 回包，`status` 识别 `V2Mini`）。`mm3a-usb` 人类可用性与电平表优化已交付并重编 Release（默认 50 ms 轮询、约 20 Hz 重绘；SHA-256 `d194b912…e5fb`）。亮度写入/持久化与官方 App 兼容性尚未验证。**
+> 当前阶段：**v2-mini 已通过 BLE FF15 刷写并由终块 ACK 确认；刷后 USB HID Gate 0 复测通过（`0x26 page=0/1` 回包，`status` 识别 `V2Mini`）。`mm3a-usb` 人类可用性与电平表优化已交付并重编 Release（默认 50 ms 轮询、约 20 Hz 重绘；SHA-256 `1554e334…0b41`）。亮度写入/持久化与官方 App 兼容性尚未验证。**
 
 ## 1. 已交付（代码）
 
 - `crates/mm3a-usb` → 可执行 `mm3a-usb`（日常 USB HID CLI）与 `mm3a-hid-probe`（Gate 0 只读探针）。
   - `info`、`status [--json]`、`watch [--json] [--interval-ms] [--line]`、`brightness get [--json]`、`brightness set <0..255> [--persist] [--json]`；`help`/`help-all`/`--help-all` 一次看全帮助。
-  - 默认中文人类输出、TTY 少量颜色（非 TTY/`NO_COLOR`/`--json`/`--line` 无 ANSI）、中文 `错误：`+`提示：`；`watch` 在 TTY 默认全屏约 20 Hz 重绘（备用屏幕、隐藏光标、Ctrl-C/异常恢复终端），保留彩色原始 VU 条并新增主机侧 dBFS 平滑条（τ=300 ms）/峰值保持（1.5 s 后 20 dB/s 回落）/会话峰、主音量条、前置增益条、静音；人类文案统一为“可能削波”（阈值 `0xFE00`≈99.2% 满刻度，非真实削波判定）；`--line` 或非 TTY 自动逐行，`--json` 始终 JSON Lines。
+  - 默认中文人类输出、TTY 少量颜色（非 TTY/`NO_COLOR`/`--json`/`--line` 无 ANSI）、中文 `错误：`+`提示：`；`watch` 在 TTY 默认全屏约 20 Hz 重绘（备用屏幕、隐藏光标、Ctrl-C/异常恢复终端），数值行与条形图分行、声音条满宽（主音量/前置增益保持固定 16 格）；保留彩色原始 VU 条并新增主机侧 dBFS 平滑条（τ=300 ms）/峰值保持（1.5 s 后 20 dB/s 回落）/会话峰、主音量条、前置增益条、静音；人类文案统一为“可能削波”（阈值 `0xFE00`≈99.2% 满刻度，非真实削波判定）；`--line` 或非 TTY 自动逐行，`--json` 始终 JSON Lines。
   - 唯一帧白名单：`0x0C` 读、`0x26 page=0/1` 读、`0x25` 读、`0x25` 固定 Stock 亮度写。无 raw 写、OTA、清配对、关机、音量。
   - 传输抽象 + mock；真实 `hidapi` 适配保守接受 64 B（含 `0x4B`）或 63 B（缺 `0x4B` 时补回）回包，其它形态报协议错误。
 - `crates/mm3a-fw` → 可执行 `mm3a-fw`（固件生命周期工具）。
@@ -45,10 +45,10 @@
   - `help`（无参数）/ `help-all` / `--help-all` 一次输出顶层与全部叶子命令帮助（6 个命令小节；由 clap 定义递归生成）；`help <路径>` 仍可查看单命令；clap 自动英文 help 子命令已禁用。
   - 人类输出改中文（`info`/`status`/`watch` 逐行/`brightness get/set`/错误 `错误：`+`提示：`）；JSON 字段、单行格式、退出码与白名单帧完全不变。
   - 颜色仅在 TTY 且未设置 `NO_COLOR`、`TERM != dumb` 时启用；非 TTY / `--json` / `--line` 均无 ANSI。
-  - `watch`：TTY 默认全屏（备用屏幕 + 隐藏光标 + 约 20 Hz 重绘 + 原始彩色 VU 条 + 主机侧 dBFS 平滑/峰值保持/会话峰 + profile/固件/采样率/序号/运行时间 + 主音量条/前置增益条/静音 + 可能削波状态/声道与本次可能削波次数），Ctrl-C 或错误经 `FullscreenTerminal` 恢复终端；`--line` 强制逐行，非 TTY 自动逐行，`--json` 始终 JSON Lines（schema 不变，`clipping` 语义=可能削波）。`watch` 默认 `--interval-ms 50`（约 20 Hz 采样），全屏固定约 20 Hz 本地重绘（50 ms tick）；`--interval-ms 20` 可选 50 Hz 采样但不作默认（20 ms 轮询下出现过丢帧）。tick/轮询按单调时钟调度、逾期丢弃不积压；抬头显示实测采样/刷新 Hz。`page=0` 快照约每秒刷新（主音量/静音/前置增益/固件类型）；`page=1` 原始 u16→dBFS 公式、颜色阈值与“可能削波”定义见 `docs/USBCLI_SPEC.md` §12；削波次数为本次会话按采样累计（非设备终身计数）；`--line`/`--json` 仍只读 page1。前置增益条视觉范围 -24 dB（空）… 0 dB（满，16 格），右侧显示实际 dB 值。
+  - `watch`：TTY 默认全屏（备用屏幕 + 隐藏光标 + 约 20 Hz 重绘 + 每个声道四行：原始数值行 → 满宽原始条 → 电平/平滑/峰值保持/会话峰数值行 → 满宽电平条；主音量条/前置增益条保持 16 格 + profile/固件/采样率/序号/运行时间 + 可能削波状态/声道与本次可能削波次数），Ctrl-C 或错误经 `FullscreenTerminal` 恢复终端；`--line` 强制逐行，非 TTY 自动逐行，`--json` 始终 JSON Lines（schema 不变，`clipping` 语义=可能削波）。`watch` 默认 `--interval-ms 50`（约 20 Hz 采样），全屏固定约 20 Hz 本地重绘（50 ms tick）；`--interval-ms 20` 可选 50 Hz 采样但不作默认（20 ms 轮询下出现过丢帧）。tick/轮询按单调时钟调度、逾期丢弃不积压；抬头显示实测采样/刷新 Hz。`page=0` 快照约每秒刷新（主音量/静音/前置增益/固件类型）；`page=1` 原始 u16→dBFS 公式、颜色阈值与“可能削波”定义见 `docs/USBCLI_SPEC.md` §12；削波次数为本次会话按采样累计（非设备终身计数）；`--line`/`--json` 仍只读 page1。前置增益条视觉范围 -24 dB（空）… 0 dB（满，16 格），右侧显示实际 dB 值。
   - 伪终端实测（只读真机）：`watch` 进入/退出备用屏幕序列完整、Ctrl-C 退出码 0、共 10 帧、含 `v2-mini` 与全部标签；`watch --line` 在 TTY 下输出 7 行样本、无 ANSI。真机只读 `info`/`status`/`brightness get` 中文显示已核对（当前设备亮度读数 0/255，未写设备）。
-  - Release：`target/release/mm3a-usb`，约 1.3 MB，arm64 Mach-O，SHA-256 `d194b91216460e30c21410ddba8464d18be02da8ecc1236bdeec5fdafe6be5fb`；版本 `mm3a-usb 0.1.0`。
-  - 最新电平表升级（2027-01-01）：新增 `crates/mm3a-usb/src/meter.rs`（raw u16→dBFS、分区、指数平滑 τ=300 ms、峰值保持 1.5 s 后 20 dB/s 回落、会话峰）；保留每个声道原始线性条与 u16 数值并加入绿/黄/橙/红分区着色，新增 dBFS 平滑条、白色 `◆` 峰值保持标记与会话峰；主音量/前置增益/静音继续显示；“削波”人类文案全部改为“可能削波”，说明阈值 `0xFE00`≈99.2% 与采样漏检局限（JSON `clipping` 字段保留）。默认 `--interval-ms` 为 50 ms；全屏约 20 Hz 重绘，显示实测采样/刷新 Hz 与黄色低采样提示。103 库 + 12 二进制测试通过、clippy 0；新增 meter 单测与全屏循环 mock 测试。**最新 Release 的实机伪终端复验未运行**：设备被用户 `ttys000` 上既有 `./mm3a-usb watch --interval-ms 20`（PID 11997）独占，打开失败（exclusive access）；未杀用户进程、未写入设备。此前实机只读 PTY 结果对应上一版本。
+  - Release：`target/release/mm3a-usb`，约 1.3 MB，arm64 Mach-O，SHA-256 `1554e3340bb9376793fb305dc6ff3fbfb8c09c98f02a00e831d363f9b10b0b41`；版本 `mm3a-usb 0.1.0`。
+  - 最新电平表升级（2027-01-01）：新增 `crates/mm3a-usb/src/meter.rs`（raw u16→dBFS、分区、指数平滑 τ=300 ms、峰值保持 1.5 s 后 20 dB/s 回落、会话峰）；保留每个声道原始线性条与 u16 数值并加入绿/黄/橙/红分区着色，新增 dBFS 平滑条、白色 `◆` 峰值保持标记与会话峰；主音量/前置增益/静音继续显示；“削波”人类文案全部改为“可能削波”，说明阈值 `0xFE00`≈99.2% 与采样漏检局限（JSON `clipping` 字段保留）。默认 `--interval-ms` 为 50 ms；全屏约 20 Hz 重绘，显示实测采样/刷新 Hz 与黄色低采样提示；声音条占满终端宽度（最多 200 列），主音量/前置增益固定 16 格。103 库 + 12 二进制测试通过、clippy 0；新增 meter 单测与全屏循环 mock 测试。**最新 Release 的实机伪终端复验未运行**：设备被用户 `ttys000` 上既有 `./mm3a-usb watch --interval-ms 20`（PID 11997）独占，打开失败（exclusive access）；未杀用户进程、未写入设备。此前实机只读 PTY 结果对应上一版本。
 - **已运行（2027-01-01，用户授权只读检查，先不刷固件）**：
   - `mm3a-hid-probe --json --timeout-ms 1000`：hidapi 枚举到 `DevSrvsID:4294977594`（VID `0x35D8` / PID `0x012E`），写入 64 B 只读请求 `4b802600…` 后 1,011 ms 超时，`received=false`，退出码 3。
   - 复测 `--timeout-ms 2500`：2,512 ms 超时，`received=false`，退出码 3（发送侧无错误；不是一次性偶发）。

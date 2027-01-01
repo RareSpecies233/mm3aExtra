@@ -2048,6 +2048,25 @@ mod human_ui_tests {
         assert!(!screen.contains('\x1b'));
         assert!(!screen.contains("V2Full"));
         assert!(!screen.contains("Some("));
+        // 数值行与条形图分行；声音条占满传入的终端宽度（此处 100），共 6 条。
+        let bar_lines: Vec<&str> = screen
+            .lines()
+            .filter(|line| !line.is_empty() && line.chars().all(|c| matches!(c, '█' | '░' | '◆')))
+            .collect();
+        assert_eq!(bar_lines.len(), 6, "每个声道应有原始条与电平条：\n{screen}");
+        for line in &bar_lines {
+            assert_eq!(line.chars().count(), 100, "声音条应占满终端宽度：{line}");
+        }
+        let left_raw_line = screen
+            .lines()
+            .find(|line| line.starts_with("左声道"))
+            .expect("左声道原始数值行");
+        assert!(!left_raw_line.contains(['█', '░', '◆']));
+        let left_level_line = screen
+            .lines()
+            .find(|line| line.contains("电平") && line.contains("平滑"))
+            .expect("左声道电平数值行");
+        assert!(!left_level_line.contains(['█', '░', '◆']));
 
         let colored = human::render_watch_screen(&human::WatchScreen {
             firmware_version: None,

@@ -85,7 +85,7 @@
 - [x] 只允许 `0x25` 亮度子集、`0x26` 只读；可选 `0x3B` 未实现
 - [x] 不包含 OTA、raw 写、清配对、关机、音量
 - [x] 2027-01-01 `v2-mini` 实机只读验证：`mm3a-usb info`、`mm3a-hid-probe`、`status --json`、`brightness get --json` 全部 exit 0；`status` 识别 `V2Mini`、自动休眠关闭、采样率 96 kHz；`watch` 全屏与 `--line` 经伪终端只读实测（Ctrl-C 恢复终端退出 0；逐行 7 样本无 ANSI）
-- [x] 人类可用性优化（2027-01-01）：`help`/`help-all`/`--help-all` 一次看全；中文人类输出与错误提示；TTY 少量颜色（非 TTY/`NO_COLOR`/`--json`/`--line` 无 ANSI）；`watch` 全屏约 20 Hz 重绘（保留彩色原始 VU 条 + dBFS 平滑/峰值保持/会话峰 + 主音量条/前置增益条/静音 + 可能削波状态/声道与本次按采样次数 + 终端恢复守卫），默认 `--interval-ms 50`（可显式 20），实测采样/刷新 Hz 显示；`--line`/非 TTY 逐行；`--json` 字段、退出码、HID 行为不变；clippy 0 警告；Release 已重编
+- [x] 人类可用性优化（2027-01-01）：`help`/`help-all`/`--help-all` 一次看全；中文人类输出与错误提示；TTY 少量颜色（非 TTY/`NO_COLOR`/`--json`/`--line` 无 ANSI）；`watch` 全屏约 20 Hz 重绘（数值与条形图分行，声音条满宽最多 200 列；主音量/前置增益固定 16 格；保留彩色原始 VU 条 + dBFS 平滑/峰值保持/会话峰 + 主音量条/前置增益条/静音 + 可能削波状态/声道与本次按采样次数 + 终端恢复守卫），默认 `--interval-ms 50`（可显式 20），实测采样/刷新 Hz 显示；`--line`/非 TTY 逐行；`--json` 字段、退出码、HID 行为不变；clippy 0 警告；Release 已重编
 
 完成标准：离线 mock 全绿；Gate 0 通过后才在实机做只读验证；写入测试单独授权。——只读部分已达成；写入测试未运行。
 

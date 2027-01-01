@@ -87,7 +87,7 @@ pub fn terminal_width() -> usize {
         .and_then(|value| value.parse::<usize>().ok())
         .filter(|width| *width >= 40)
         .unwrap_or(80)
-        .clamp(40, 120)
+        .clamp(40, 200)
 }
 
 #[must_use]
@@ -483,8 +483,9 @@ fn format_dbfs_value(db: Option<f32>, style: Style, with_unit: bool) -> String {
 #[must_use]
 #[allow(clippy::too_many_lines, clippy::cast_precision_loss)]
 pub fn render_watch_screen(frame: &WatchScreen<'_>) -> String {
-    let width = frame.width.clamp(40, 120);
-    let bar_width = width.saturating_sub(66).clamp(12, 24);
+    let width = frame.width.clamp(40, 200);
+    // 声音条尽可能吃满终端宽度；主音量/前置增益条仍是固定 16 格。
+    let bar_width = width;
     let telemetry = &frame.sample.telemetry;
     let style = frame.style;
     let mut lines = Vec::new();
@@ -568,11 +569,17 @@ pub fn render_watch_screen(frame: &WatchScreen<'_>) -> String {
     ];
     for (label, channel, processed_label) in channels {
         let raw = channel.raw();
-        lines.push(format!(
-            "{label}  原始  {}  {:>5} / 65535",
-            raw_vu_bar(raw, bar_width, style),
-            raw
-        ));
+        let raw_value = channel.instantaneous_dbfs().map_or_else(
+            || style.label(&format!("{raw:>5} / 65535")),
+            |db| {
+                style.paint(
+                    zone_ansi(meter::zone_for_dbfs(db)),
+                    &format!("{raw:>5} / 65535"),
+                )
+            },
+        );
+        lines.push(format!("{label}  原始  {raw_value}"));
+        lines.push(raw_vu_bar(raw, bar_width, style));
         let instant = format_dbfs_value(channel.instantaneous_dbfs(), style, true);
         let smooth = format_dbfs_value(channel.smooth_display_dbfs(), style, false);
         let hold = channel.hold_dbfs().map_or_else(
@@ -584,13 +591,13 @@ pub fn render_watch_screen(frame: &WatchScreen<'_>) -> String {
             |db| format_dbfs_value(Some(db), style, false),
         );
         lines.push(format!(
-            "        {processed_label}  {}  {instant}  平滑 {smooth}  峰值保持 {hold}  会话峰 {peak}",
-            dbfs_meter_bar(
-                channel.smooth_db(),
-                channel.hold_dbfs(),
-                bar_width,
-                style
-            )
+            "        {processed_label}  {instant}  平滑 {smooth}  峰值保持 {hold}  会话峰 {peak}"
+        ));
+        lines.push(dbfs_meter_bar(
+            channel.smooth_db(),
+            channel.hold_dbfs(),
+            bar_width,
+            style,
         ));
     }
     lines.push(String::new());
